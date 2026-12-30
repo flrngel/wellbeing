@@ -4,6 +4,7 @@
     <Project Path="src/Wellbeing/Wellbeing.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Wellbeing.DesktopTests/Wellbeing.DesktopTests.csproj" />
     <Project Path="tests/Wellbeing.Tests/Wellbeing.Tests.csproj" />
   </Folder>
 </Solution>

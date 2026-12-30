@@ -14,6 +14,7 @@
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
     <Resource Include="Assets/Wellbeing.ico" />
+    <InternalsVisibleTo Include="Wellbeing.DesktopTests" />
     <ProjectReference Include="../Wellbeing.Core/Wellbeing.Core.csproj" />
   </ItemGroup>
 </Project>

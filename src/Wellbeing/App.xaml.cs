@@ -10,16 +10,15 @@ namespace Wellbeing;
 
 public partial class App : Application
 {
-    private const string MutexName = @"Local\Wellbeing.Desktop.1";
-    private readonly PreferenceStore _store = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wellbeing", "settings.json"));
+    private readonly string _mutexName;
+    private readonly PreferenceStore _store;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly List<Overlay> _overlays = [];
     private Mutex? _instance;
     private EventWaitHandle? _show;
     private RegisteredWaitHandle? _listener;
     private SettingsWindow? _window;
-    private Forms.NotifyIcon? _tray;
+    internal Forms.NotifyIcon? Tray { get; private set; }
     private Forms.ContextMenuStrip? _menu;
     private Icon? _icon;
     private Scheduler _scheduler = null!;
@@ -34,12 +33,22 @@ public partial class App : Application
     internal bool ManuallyPaused => _pauseUntil.HasValue;
     internal static string Version => typeof(App).Assembly.GetName().Version!.ToString(3);
 
+    public App() : this(new PreferenceStore(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wellbeing", "settings.json")),
+        @"Local\Wellbeing.Desktop.1") { }
+
+    internal App(PreferenceStore store, string mutexName)
+    {
+        _store = store;
+        _mutexName = mutexName;
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         var background = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
-        _show = new EventWaitHandle(false, EventResetMode.AutoReset, MutexName + ".Open");
-        _instance = new Mutex(false, MutexName, out var primary);
+        _show = new EventWaitHandle(false, EventResetMode.AutoReset, _mutexName + ".Open");
+        _instance = new Mutex(false, _mutexName, out var primary);
         if (!primary)
         {
             if (!background) _show.Set();
@@ -71,7 +80,7 @@ public partial class App : Application
 
     private void CreateTray()
     {
-        using var stream = GetResourceStream(new Uri("Assets/Wellbeing.ico", UriKind.Relative)).Stream;
+        using var stream = GetResourceStream(new Uri("/Wellbeing;component/Assets/Wellbeing.ico", UriKind.Relative)).Stream;
         _icon = new Icon(stream, Forms.SystemInformation.SmallIconSize);
         _menu = new Forms.ContextMenuStrip { ShowImageMargin = false };
         _menu.Items.Add("Open Wellbeing", null, (_, _) => OpenSettings());
@@ -96,8 +105,8 @@ public partial class App : Application
             exit.Enabled = !ExitLocked;
             exit.Text = ExitLocked ? "Exit (locked)" : "Exit";
         };
-        _tray = new Forms.NotifyIcon { Icon = _icon, Text = "Wellbeing", ContextMenuStrip = _menu, Visible = true };
-        _tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) OpenSettings(); };
+        Tray = new Forms.NotifyIcon { Icon = _icon, Text = "Wellbeing", ContextMenuStrip = _menu, Visible = true };
+        Tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) OpenSettings(); };
     }
 
     private void OpenSettings()
@@ -193,7 +202,7 @@ public partial class App : Application
         var info = _status != "" ? _status
             : next is null ? "All reminders off"
             : $"Next in {Math.Max(1, Math.Ceiling((next.Value - DateTimeOffset.Now).TotalMinutes))} min";
-        if (_tray is not null && _tray.Text != "Wellbeing · " + info) _tray.Text = "Wellbeing · " + info;
+        if (Tray is not null && Tray.Text != "Wellbeing · " + info) Tray.Text = "Wellbeing · " + info;
         _window?.SetStatus(info, next.HasValue);
     }
 
@@ -226,12 +235,12 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _timer.Stop();
-        if (_tray is not null)
+        if (Tray is not null)
         {
             SystemEvents.SessionSwitch -= SessionChanged;
             SystemEvents.PowerModeChanged -= PowerChanged;
-            _tray.Visible = false;
-            _tray.Dispose();
+            Tray.Visible = false;
+            Tray.Dispose();
         }
         _menu?.Dispose();
         _icon?.Dispose();

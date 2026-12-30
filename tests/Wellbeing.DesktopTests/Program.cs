@@ -1,0 +1,173 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Wellbeing.Art;
+using Wellbeing.Core;
+using Forms = System.Windows.Forms;
+
+namespace Wellbeing.DesktopTests;
+
+internal static class Program
+{
+    private static void Check(bool ok, string message)
+    {
+        if (!ok) throw new InvalidOperationException(message);
+        Console.WriteLine($"PASS  {message}");
+    }
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        var dir = Directory.CreateTempSubdirectory("Wellbeing-");
+        var store = new PreferenceStore(Path.Combine(dir.FullName, "settings.json"));
+        try
+        {
+            CheckArt();
+            var app = new App(store, @"Local\Wellbeing.Tests." + Guid.NewGuid().ToString("N"));
+            app.InitializeComponent();
+            app.Dispatcher.InvokeAsync(async () =>
+            {
+                try
+                {
+                    await CheckDesktop(app, store, args.Contains("--screenshots"));
+                    app.Shutdown(0);
+                }
+                catch (Exception exception)
+                {
+                    Console.Error.WriteLine(exception);
+                    app.Shutdown(1);
+                }
+            }, DispatcherPriority.ApplicationIdle);
+            return app.Run();
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private static async Task CheckDesktop(App app, PreferenceStore store, bool capture)
+    {
+        Check(app.Tray?.Visible == true, "Tray icon appears");
+        var menu = app.Tray!.ContextMenuStrip!;
+        var previews = (Forms.ToolStripMenuItem)menu.Items[1];
+        Check(previews.DropDownItems.Count == Cue.All.Length, "Tray offers every preview");
+        if (capture)
+        {
+            app.Settings.OnlyWhenActive = false;
+            app.Settings.PauseInFullscreen = false;
+            app.Save();
+        }
+        menu.Items[0].PerformClick();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var window = app.Windows.OfType<SettingsWindow>().Single();
+        Check(window.IsVisible && window.Schedule.Children.Count == 17, "Settings show all eight rows");
+        if (capture) SaveScreenshot(window, "reminders");
+        window.PreferencesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Check(window.Options.IsVisible && !window.Schedule.IsVisible, "Preferences navigation works");
+        if (capture)
+        {
+            window.Close();
+            app.Settings.OnlyWhenActive = app.Settings.PauseInFullscreen = true;
+            app.Save();
+            menu.Items[0].PerformClick();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            window = app.Windows.OfType<SettingsWindow>().Single();
+            window.PreferencesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            SaveScreenshot(window, "preferences");
+        }
+        app.Pause(15);
+        Check(app.ManuallyPaused && app.Tray.Text.Contains("Paused until"), "Pause is reflected in the tray");
+        app.Resume();
+        Check(!app.ManuallyPaused, "Manual pause can be ended");
+        window.Close();
+        Check(app.Windows.Count == 0 && app.Tray.Visible, "Closing settings leaves the tray running");
+
+        app.Settings.DurationSeconds = 3;
+        var foreground = GetForegroundWindow();
+        previews.DropDownItems[0].PerformClick();
+        await Task.Delay(350);
+        var first = app.Windows.OfType<Overlay>().Single();
+        var hwnd = new WindowInteropHelper(first).Handle;
+        const int required = 0x08000000 | 0x80 | 0x20 | 0x80000; // no activate, tool, transparent, layered
+        var flags = GetWindowLong(hwnd, -20);
+        Check((flags & required) == required && first.Topmost && !first.ShowActivated && !first.IsHitTestVisible,
+            "Overlay is layered, topmost, non-activating, and click-through");
+        Check(foreground == GetForegroundWindow(), "Foreground window is unchanged");
+        var before = Raster((Visual)first.Content, 500, 320);
+        await Task.Delay(950);
+        Check(!before.SequenceEqual(Raster((Visual)first.Content, 500, 320)), "Live overlay animates");
+        await Task.Delay(2200);
+        Check(app.Windows.Count == 0, "Overlay closes on its own deadline");
+        app.Settings.ReducedMotion = true;
+        app.Settings.ShowCaptions = false;
+        app.Settings.AllDisplays = true;
+        app.Preview(Cue.Get(ReminderKind.Feet));
+        await Task.Delay(120);
+        Check(app.Windows.Count == Forms.Screen.AllScreens.Length, "One overlay per connected display");
+        var panel = (StackPanel)app.Windows.OfType<Overlay>().First().Content;
+        var still = Raster(panel, 240, 180);
+        await Task.Delay(310);
+        Check(panel.Children.Count == 1 && still.SequenceEqual(Raster(panel, 240, 180)), "Still, caption-free cue");
+        app.Dismiss();
+        app.Settings.ExitLocked = true;
+        Check(app.Save() && app.ExitLocked && store.Load().ExitLocked, "Exit lock persists");
+        app.Settings.ExitLocked = false;
+        Check(app.Save() && app.ExitLocked && !store.Load().ExitLocked, "Unlock applies to the next session only");
+        menu.Items[menu.Items.Count - 1].PerformClick();
+        await Task.Delay(80);
+        Check(app.Tray.Visible && !app.Dispatcher.HasShutdownStarted, "Locked Exit cannot shut down the tray");
+    }
+
+    private static void CheckArt()
+    {
+        Check(Cue.All.Select(x => x.Kind).Order().SequenceEqual(Enum.GetValues<ReminderKind>()), "Every reminder has one cue");
+        foreach (var cue in Cue.All)
+        {
+            byte[]? first = null;
+            for (var i = 0; i <= 120; ++i)
+            {
+                var v = new DrawingVisual();
+                using (var dc = v.RenderOpen()) MotionArt.Draw(dc, cue.Kind, i / 120d);
+                if (v.ContentBounds.IsEmpty || !new Rect(0, 0, 240, 180).Contains(v.ContentBounds))
+                    throw new InvalidOperationException($"Clipped {cue.Title}, frame {i}");
+                if (i % 30 != 0) continue;
+                var pixels = Raster(v, 240, 180);
+                int ink = Enumerable.Range(0, 240 * 180).Count(n => pixels[n * 4 + 3] > 110);
+                if (ink is < 350 or > 13500 || pixels[3] != 0)
+                    throw new InvalidOperationException($"Unexpected alpha coverage, {cue.Title}");
+                if (i == 0) first = pixels;
+                if (i == 60) Check(!first!.SequenceEqual(pixels), cue.Title + " changes pose");
+            }
+        }
+    }
+
+    private static byte[] Raster(Visual visual, int width, int height)
+    {
+        var bmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        var pixels = new byte[width * height * 4];
+        bmp.CopyPixels(pixels, width * 4, 0);
+        return pixels;
+    }
+
+    private static void SaveScreenshot(Window window, string name)
+    {
+        Directory.CreateDirectory("docs/images");
+        var content = (FrameworkElement)window.Content;
+        var bmp = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(content);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bmp));
+        using var stream = File.Create($"docs/images/{name}.png");
+        encoder.Save(stream);
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(nint hwnd, int index);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+}
