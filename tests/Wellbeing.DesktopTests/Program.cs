@@ -35,7 +35,7 @@ internal static class Program
             {
                 try
                 {
-                    await CheckDesktop(app, store, args.Contains("--screenshots"));
+                    await CheckDesktop(app, store, args.Contains("--screenshots"), args.Contains("--timed"));
                     app.Shutdown(0);
                 }
                 catch (Exception exception)
@@ -49,7 +49,7 @@ internal static class Program
         finally { dir.Delete(true); }
     }
 
-    private static async Task CheckDesktop(App app, PreferenceStore store, bool capture)
+    private static async Task CheckDesktop(App app, PreferenceStore store, bool capture, bool timed)
     {
         Check(app.Tray?.Visible == true, "Tray icon appears");
         var menu = app.Tray!.ContextMenuStrip!;
@@ -124,6 +124,7 @@ internal static class Program
         Check(!app.ManuallyPaused, "Manual pause can be ended");
         window.Close();
         Check(app.Windows.Count == 0 && app.Tray.Visible, "Closing settings leaves the tray running");
+        if (timed) await CheckScheduledDelivery(app);
 
         foreach (var (entry, cue) in entries.Zip(Cue.All))
         {
@@ -169,6 +170,23 @@ internal static class Program
         menu.Items[menu.Items.Count - 1].PerformClick();
         await Task.Delay(80);
         Check(app.Tray.Visible && !app.Dispatcher.HasShutdownStarted, "Locked Exit cannot shut down the tray");
+    }
+
+    private static async Task CheckScheduledDelivery(App app)
+    {
+        app.Settings.OnlyWhenActive = false;
+        app.Settings.PauseInFullscreen = false;
+        app.Settings.DurationSeconds = 3;
+        app.Settings.RotationMinutes = 1;
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        Check(app.Save() && app.Tray!.Text.Contains("Next in 1 min"), "One-minute tray timer starts");
+        while (app.Windows.Count == 0 && elapsed.Elapsed < TimeSpan.FromSeconds(68))
+            await Task.Delay(100);
+        var reminder = app.Windows.OfType<Overlay>().SingleOrDefault();
+        Check(elapsed.Elapsed.TotalSeconds >= 60 && reminder?.Title == "Wellbeing · " + Cue.Get(ReminderKind.Blink).Title,
+            $"First scheduled reminder appears after a full interval ({elapsed.Elapsed.TotalSeconds:F1} s)");
+        await Task.Delay(3600);
+        Check(app.Windows.Count == 0 && app.Tray!.Visible, "Scheduled reminder closes and keeps the tray running");
     }
 
     private static async Task CheckEditingAndPreview(App app, SettingsWindow window, PreferenceStore store)
