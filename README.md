@@ -4,12 +4,12 @@ A quiet Windows tray app for people who spend long stretches at a desk. A small 
 
 ![Animated examples of a head, neck and torso reset, uncrossing legs, leveling wrists, relaxing elbows, raising a phone and centering a display](docs/images/corrections.gif)
 
-**[Install for Windows x64](https://github.com/flrngel/wellbeing/releases/download/v1.1.1/Wellbeing-1.1.1-win-x64-setup.exe)** · [Portable ZIP](https://github.com/flrngel/wellbeing/releases/download/v1.1.1/Wellbeing-1.1.1-win-x64-portable.zip) · [Release notes and checksums](https://github.com/flrngel/wellbeing/releases/latest) · [User guide](docs/Guide.md)
+**[Install for Windows x64](https://github.com/flrngel/wellbeing/releases/download/v1.1.2/Wellbeing-1.1.2-win-x64-setup.exe)** · [Portable ZIP](https://github.com/flrngel/wellbeing/releases/download/v1.1.2/Wellbeing-1.1.2-win-x64-portable.zip) · [Release notes and checksums](https://github.com/flrngel/wellbeing/releases/latest) · [User guide](docs/Guide.md)
 
 ## Get started
 
 1. On Windows x64, run the **setup.exe** download, or unpack the **portable.zip** and open **Wellbeing.exe**. Both include the .NET runtime. The installer is per-user. This release is unsigned, so Windows may display an unknown-publisher warning.
-2. Choose from 36 reminders in six categories. Select a triangle to preview a movement inside settings. Use **Select** to enable or disable a whole category.
+2. Click **Test on desktop** for an immediate Blink reminder over your work. Choose from 36 reminders in six categories. Select a triangle to preview a movement inside settings. Use **Select** to enable or disable a whole category.
 3. Close the window. Wellbeing stays in the tray. Click its icon to reopen settings or right-click to preview a desktop reminder, pause, resume, or exit.
 
 ![Wellbeing reminder timing and preview controls](docs/images/reminders.png)
@@ -31,7 +31,7 @@ A quiet Windows tray app for people who spend long stretches at a desk. A small 
 | Desk setup | 6 | Center the screen, bring input devices closer, raise your notes |
 | Eyes & breaks | 5 | Blink, look away, stand, take a short walk, drink water |
 
-Preview any reminder, even when its timer is off. Scheduled reminders let clicks pass through and never require acknowledgment. Choose automatic pauses for idle and full-screen use, or pause for a set time from the tray.
+Preview any reminder, even when its timer is off. Scheduled reminders let clicks pass through and never require acknowledgment. The sidebar shows the countdown and the last scheduled reminder in this session. Idle and full-screen pauses hold the remaining time.
 
 ![Blink, sit tall, lower both feet, and stand](docs/images/motion.gif)
 

@@ -7,7 +7,7 @@ Wellbeing lives in the Windows notification area and shows short, silent reminde
 1. Run the x64 setup program or extract the entire portable ZIP and open **Wellbeing.exe**. Both editions include the .NET runtime. Choose one edition per Windows account.
 2. Pick a category and turn on the movements you want. The counts on the left show how many reminders you have enabled in each category. Use **Select** to enable, disable or restore the starter choices for the current category. From **All reminders**, the same menu affects the entire list.
 3. Choose **Rotation** for a shared interval or **Individual timers** for a separate interval per cue. Type a number or use the Up and Down keys. Press Enter, click outside the field or switch windows to save. Escape discards the current edit. Both modes accept 1 to 240 minutes.
-4. Select the play triangle to preview a cue, even when its timer is off. The preview stays inside settings. Click the dimmed window or press Escape to stop it. To see the actual desktop overlay, right-click the tray icon and choose **Preview reminder**. Desktop previews and scheduled reminders let clicks and keyboard input pass through.
+4. Select the play triangle to preview a cue, even when its timer is off. The preview stays inside settings. Click the dimmed window or press Escape to stop it. Select **Test on desktop** at the bottom right to show a Blink reminder immediately. To test a different cue on the desktop, right-click the tray icon and choose **Preview reminder**. Tests leave your schedule and last reminder unchanged. Desktop previews and scheduled reminders let clicks and keyboard input pass through.
 5. Close the window with **×** or Alt+F4. Look under the system tray's hidden icons if the green Wellbeing icon is missing. Click it or launch Wellbeing again to reopen settings.
 
 ## Choose a schedule
@@ -90,10 +90,10 @@ These prompts are optional. Pick movements you can do comfortably and change pos
 
 ## Timing and pauses
 
-- The first reminder appears after its full interval. Changing an interval restarts that timer. Changing appearance leaves timers alone.
+- The first reminder appears after its full interval. The sidebar shows minutes and seconds until the next reminder. Below it, **Last** shows the time and name of the most recent scheduled overlay rendered in this session. Hover to see a long name. This information stays in memory and clears when you quit. Changing an interval restarts that timer. Changing appearance leaves timers alone.
 - Only one reminder appears at a time. When several individual timers are due, the oldest goes first. Scheduled cues stay at least one minute apart. Short intervals on several timers can lead to longer waits.
 - Click **Pause for 30 min**, or right-click the tray icon to pause for 15 minutes, 30 minutes, one hour, or until local midnight. Select **Resume reminders** to start fresh. Manual pauses last for the current app session.
-- With the default preferences, timers restart after five minutes of inactivity followed by input, or after leaving a full-screen app. A locked or sleeping computer also suspends reminders. When you return, the app starts fresh intervals and skips missed reminders.
+- By default, five minutes without input or entering full screen pauses the countdown. If two minutes remained, you still have two minutes left when you return. Check the status above the pause button. If you work in full screen or spend long periods reading, you can turn off the corresponding pause under **Preferences**. Locking the computer or putting it to sleep starts fresh intervals on your return.
 - If you use a video player or game that occupies the whole monitor, try turning off **Pause in full screen**. Some exclusive full-screen programs may hide overlays.
 
 ## Appearance and startup

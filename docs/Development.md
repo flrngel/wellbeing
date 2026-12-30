@@ -16,7 +16,7 @@ Pass `-- --background` to start quietly in the tray. Launching a second foregrou
 | Location | Responsibility |
 | --- | --- |
 | src/Wellbeing.Core | Reminder catalog, typed preferences, JSON persistence, rotation, individual timers and suspend/resume rules |
-| src/Wellbeing/App.xaml.cs | Single instance, tray menu, session events, two-second polling and overlay lifetime |
+| src/Wellbeing/App.xaml.cs | Single instance, tray menu, session events, one-second polling in settings and two-second polling in the tray and overlay lifetime |
 | src/Wellbeing/Desktop.cs | Windows idle time, monitor and full-screen checks, window styles and startup registration |
 | src/Wellbeing/SettingsWindow.* | Reminder controls, input validation and preference changes |
 | src/Wellbeing/Art | Transparent 240 × 180 WPF vector drawings with normalized progress from 0 to 1 |
@@ -29,7 +29,7 @@ When adding a reminder, add a stable enum member, an entry in **Cue.cs** with a 
 
 ### Scheduling and migration
 
-The shared rotation queue interleaves enabled cues across the six groups. Each delivery removes one cue from the current round. Selection changes mix newly enabled cues with the remaining unplayed ones, excluding any disabled cues. An empty queue starts the next round. Pausing preserves order but resets the deadline on resume. Individual mode schedules the oldest pending deadline first and uses enum order to break ties. A preview can defer delivery without consuming a timer.
+The shared rotation queue interleaves enabled cues across the six groups. Each delivery removes one cue from the current round. Selection changes mix newly enabled cues with the remaining unplayed ones, excluding any disabled cues. An empty queue starts the next round. Automatic idle and full-screen pauses shift pending deadlines by the length of the pause. Manual pauses, screen locks and sleep preserve order but reset deadlines on resume. Individual mode schedules the oldest pending deadline first and uses enum order to break ties. A preview can defer delivery without consuming a timer.
 
 A saved file without a rotateReminders property is treated as a 1.0 schedule. Load the six original defaults, overlay the stored choices and keep additions off. A missing file starts a fresh rotation. There is no background migration service.
 
@@ -40,7 +40,7 @@ dotnet run -c Release --project tests/Wellbeing.Tests --disable-build-servers
 dotnet run -c Release --project tests/Wellbeing.DesktopTests --disable-build-servers -- --background
 ```
 
-Both test runners return a nonzero exit code on failure. The first uses a controlled clock and temporary files. The second requires an interactive Windows desktop and briefly shows settings, an animated reminder and a still reminder. It uses a separate mutex and temporary preferences. Keep the foreground app steady during the focus check. Add `--timed` after `--background` to run the one-minute delivery check with the actual tray timer. Use `--screenshots` to regenerate the settings images and save compact window renders in **artifacts/layout**.
+Both test runners return a nonzero exit code on failure. The first uses a controlled clock and temporary files. The second requires an interactive Windows desktop and briefly shows settings, an animated reminder and a still reminder. It uses a separate mutex and temporary preferences. Keep the foreground app steady during the focus check. Add `--timed` after `--background` to run the one-minute delivery check with the actual tray timer. This checks the overlay position against monitor bounds, the rendered pixel alpha and the last reminder on reopening settings. Use `--screenshots` to regenerate the settings images and save compact window renders in **artifacts/layout**.
 
 ### Manual checks before publishing
 
