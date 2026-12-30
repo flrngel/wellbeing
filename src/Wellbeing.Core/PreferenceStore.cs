@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -50,10 +51,14 @@ public sealed class PreferenceStore(string path)
             }
             catch (JsonException)
             {
-                // Back up the bytes we read, leaving the original in place until the next save.
-                var backupPath = $"{path}.{Guid.NewGuid():N}.corrupt";
-                using var backup = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write);
-                backup.Write(json);
+                // Keep one copy of each distinct bad file, even across repeated sign-ins.
+                var backupPath = $"{path}.{Convert.ToHexString(SHA256.HashData(json))}.corrupt";
+                if (!File.Exists(backupPath) || !File.ReadAllBytes(backupPath).AsSpan().SequenceEqual(json))
+                {
+                    var alternate = File.Exists(backupPath) ? $"{path}.{Guid.NewGuid():N}.corrupt" : backupPath;
+                    using var backup = new FileStream(alternate, FileMode.CreateNew, FileAccess.Write);
+                    backup.Write(json);
+                }
                 return new Preferences();
             }
         }

@@ -7,6 +7,8 @@ var tests = new (string Name, Action Run)[]
     (nameof(DefaultsAndRanges), DefaultsAndRanges),
     (nameof(RotateWithoutRepeats), RotateWithoutRepeats),
     (nameof(RotationHandlesChanges), RotationHandlesChanges),
+    (nameof(BulkSelectionSpreadsCategories), BulkSelectionSpreadsCategories),
+    (nameof(ChangingSelectionKeepsProgress), ChangingSelectionKeepsProgress),
     (nameof(UpgradingPreservesSchedule), UpgradingPreservesSchedule),
     (nameof(BoundariesAndDisabledReminders), BoundariesAndDisabledReminders),
     (nameof(SpacingAndFairness), SpacingAndFairness),
@@ -20,6 +22,7 @@ var tests = new (string Name, Action Run)[]
     (nameof(PreferencesRoundTrip), PreferencesRoundTrip),
     (nameof(PartialPreferencesKeepDefaults), PartialPreferencesKeepDefaults),
     (nameof(CorruptionIsBackedUp), CorruptionIsBackedUp),
+    (nameof(CorruptionDoesNotMultiplyBackups), CorruptionDoesNotMultiplyBackups),
     (nameof(FailedReplacementKeepsPreviousFile), FailedReplacementKeepsPreviousFile)
 };
 
@@ -94,6 +97,41 @@ void RotateWithoutRepeats()
     }
     Equal(36, seen.Count);
     Equal(ReminderKind.Blink, scheduler.Tick(start.AddMinutes(37), false));
+}
+
+void BulkSelectionSpreadsCategories()
+{
+    var settings = new Preferences { RotationMinutes = 1 };
+    var scheduler = new Scheduler(settings, start);
+    foreach (var rule in settings.Reminders.Values) rule.Enabled = true;
+    scheduler.Reconfigure(settings, start.AddSeconds(15));
+    Equal(start.AddMinutes(1), scheduler.NextDue);
+    var history = new List<ReminderKind>();
+    for (var i = 1; i <= 72; i++)
+    {
+        var kind = scheduler.Tick(start.AddMinutes(i), false)!.Value;
+        if (history.Count > 0 && Cue.Get(history[^1]).Group == Cue.Get(kind).Group)
+            throw new InvalidOperationException($"Repeated {Cue.Get(kind).Group} at turn {i}.");
+        history.Add(kind);
+    }
+    Equal(36, history.Take(36).Distinct().Count());
+    Equal(true, history.Take(36).SequenceEqual(history.Skip(36)));
+}
+
+void ChangingSelectionKeepsProgress()
+{
+    var settings = new Preferences { RotationMinutes = 1 };
+    var scheduler = new Scheduler(settings, start);
+    var seen = new HashSet<ReminderKind>();
+    for (int i = 1; i <= 36; i++)
+    {
+        if (i == 9)
+        {
+            foreach (var rule in settings.Reminders.Values) rule.Enabled = true;
+            scheduler.Reconfigure(settings, start.AddMinutes(8).AddSeconds(10));
+        }
+        Equal(true, seen.Add(scheduler.Tick(start.AddMinutes(i), false)!.Value));
+    }
 }
 
 void RotationHandlesChanges()
@@ -349,6 +387,18 @@ static void CorruptionIsBackedUp() => WithNewPath((path, store) =>
 
     store.Save(new Preferences { DurationSeconds = 12 });
     Equal(12, store.Load().DurationSeconds);
+});
+
+static void CorruptionDoesNotMultiplyBackups() => WithNewPath((path, store) =>
+{
+    var folder = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, "{broken");
+    for (int i = 0; i < 3; i++) Equal(6, store.Load().DurationSeconds);
+    Equal(1, folder.GetFiles("*.corrupt").Length);
+    Equal("{broken", File.ReadAllText(folder.GetFiles("*.corrupt").Single().FullName));
+    File.WriteAllText(path, "{other");
+    store.Load();
+    Equal(2, folder.GetFiles("*.corrupt").Length);
 });
 
 static void FailedReplacementKeepsPreviousFile() => WithNewPath((path, store) =>

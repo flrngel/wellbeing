@@ -8,7 +8,9 @@ public sealed class Scheduler
     private static readonly ReminderKind[] ReminderKinds = Enum.GetValues<ReminderKind>();
 
     private readonly Dictionary<ReminderKind, Timer> timers = [];
+    private HashSet<ReminderKind> rotationEnabled = [];
     private readonly Queue<ReminderKind> rotation = new();
+    private string? lastGroup;
     private Timer? rotationTimer;
     private DateTimeOffset lastPoll;
     private DateTimeOffset? nextAllowed;
@@ -43,6 +45,8 @@ public sealed class Scheduler
             return;
         }
         rotation.Clear();
+        rotationEnabled.Clear();
+        lastGroup = null;
         rotationTimer = null;
         foreach (var kind in ReminderKinds)
         {
@@ -61,19 +65,40 @@ public sealed class Scheduler
 
     private void ConfigureRotation(Preferences preferences, DateTimeOffset now)
     {
-        // Interleave body regions. Keep the next turn stable across preference edits.
         var enabled = Cue.All.Where(c => preferences.RuleFor(c.Kind).Enabled)
-            .GroupBy(c => c.Group)
-            .OrderByDescending(group => group.Any(c => c.Kind == ReminderKind.Blink))
-            .SelectMany(group => group.Select((cue, index) => (cue.Kind, index)))
-            .OrderBy(item => item.index).Select(item => item.Kind).ToArray();
-        var order = rotation.Where(enabled.Contains).Union(enabled).ToArray();
-        rotation.Clear();
-        foreach (var kind in order) rotation.Enqueue(kind);
+            .Select(c => c.Kind).ToHashSet();
+        if (!rotationEnabled.SetEquals(enabled))
+        {
+            // Only the unplayed part of this cycle is eligible, plus newly enabled cues.
+            var pending = rotation.Where(enabled.Contains).Union(enabled.Except(rotationEnabled)).ToHashSet();
+            rotationEnabled = enabled;
+            if (enabled.Count == 0) lastGroup = null;
+            ArrangeRound(pending.Count == 0 ? enabled : pending);
+        }
 
         var interval = TimeSpan.FromMinutes(preferences.RotationMinutes);
-        if (rotation.Count == 0) rotationTimer = null;
+        if (enabled.Count == 0) rotationTimer = null;
         else if (rotationTimer?.Interval != interval) rotationTimer = new Timer(interval, now + interval);
+    }
+
+    private void ArrangeRound(HashSet<ReminderKind> pending)
+    {
+        // Spread each category evenly over a cycle, including groups of different sizes.
+        var ranked = Cue.All.Where(c => pending.Contains(c.Kind))
+            .GroupBy(c => c.Group)
+            .OrderByDescending(group => group.Any(c => c.Kind == ReminderKind.Blink))
+            .SelectMany(group => group.Select((cue, i) => (cue.Kind, Position: (double)i / group.Count())))
+            .OrderBy(item => item.Position).Select(item => item.Kind).ToList();
+        rotation.Clear();
+        var previous = lastGroup;
+        while (ranked.Count != 0)
+        {
+            int i = ranked.FindIndex(kind => Cue.Get(kind).Group != previous);
+            if (i < 0) i = 0;
+            rotation.Enqueue(ranked[i]);
+            previous = Cue.Get(ranked[i]).Group;
+            ranked.RemoveAt(i);
+        }
     }
 
     /// <summary>Polls the current state. A gap of two minutes or a backwards clock jump restarts all intervals.</summary>
@@ -100,8 +125,9 @@ public sealed class Scheduler
         if (rotationTimer is { } cycle)
         {
             if (now < cycle.Due) return null;
+            if (rotation.Count == 0) ArrangeRound(rotationEnabled);
             var selected = rotation.Dequeue();
-            rotation.Enqueue(selected);
+            lastGroup = Cue.Get(selected).Group;
             cycle.Due = now + cycle.Interval;
             nextAllowed = now + MinimumSpacing;
             return selected;
