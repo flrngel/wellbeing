@@ -94,7 +94,7 @@
     <Grid>
     <Grid x:Name="SettingsSurface" Background="#FEFFFE">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="234"/>
+            <ColumnDefinition x:Name="NavigationColumn" Width="234"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid ClipToBounds="True">
@@ -106,7 +106,7 @@
                     <GradientStop Offset="1" Color="#103E38"/>
                 </LinearGradientBrush>
             </Grid.Background>
-            <Viewbox Margin="0,389,0,0" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False">
+            <Viewbox x:Name="Landscape" Margin="0,389,0,0" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False">
                 <Canvas Width="224" Height="376" ClipToBounds="True">
                     <Ellipse Width="166" Height="166" Canvas.Left="48" Canvas.Top="1">
                         <Ellipse.Fill>
@@ -130,9 +130,10 @@
                     <Canvas x:Name="Trees"/>
                 </Canvas>
             </Viewbox>
-            <ScrollViewer Margin="0,0,0,141" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="0,22,0,0">
-                <StackPanel Orientation="Horizontal" Margin="22,0,0,18">
+            <Border x:Name="CompactBackground" Background="#9B103E38" Visibility="Collapsed"/>
+            <ScrollViewer x:Name="Navigation" Margin="0,0,0,141" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel>
+                <StackPanel x:Name="Brand" Orientation="Horizontal" Margin="22,22,0,18">
                     <Viewbox Width="36" Height="36">
                         <Canvas Width="64" Height="64">
                             <Ellipse Width="15" Height="15" Canvas.Left="23.5" Canvas.Top="9.5" Fill="White"/>
@@ -181,7 +182,7 @@
                     <Path Stroke="#445A55" StrokeThickness="1.2" Data="M0,0 L10,10 M0,10 L10,0"/>
                 </Button>
             </StackPanel>
-            <Grid Margin="32,35,32,16">
+            <Grid x:Name="MainContent" Margin="32,35,32,16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -207,10 +208,10 @@
                                 </StackPanel>
                             </Border>
                             <StackPanel x:Name="RotationControls" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <TextBlock Text="One reminder every" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="RotationLead" Text="One reminder every" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             </StackPanel>
                         </DockPanel>
-                        <Grid Margin="0,0,0,0" Height="29">
+                        <Grid x:Name="ListHeader" Height="29">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="100"/>

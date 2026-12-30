@@ -70,6 +70,7 @@ internal static class Program
         Check(window.IsVisible && window.Schedule.Children.Count == Cue.All.Count, "Settings show all 36 rows");
         if (capture) SaveScreenshot(window, "reminders");
         await CheckEditingAndPreview(app, window, store);
+        await CheckCompactLayout(window, capture);
         var groups = window.Categories.Children.OfType<Button>().ToArray();
         Check(groups.Length == 6, "Settings list all six categories");
         foreach (var group in groups)
@@ -197,6 +198,30 @@ internal static class Program
         Check(store.Load().RotationMinutes == original, "Editing restores the original interval");
     }
 
+    private static async Task CheckCompactLayout(SettingsWindow window, bool capture)
+    {
+        double originalWidth = window.Width, originalHeight = window.Height;
+        window.Width = 640;
+        window.Height = 440;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (capture) SaveScreenshot(window, "compact", "artifacts/layout");
+        Check(window.Navigation.ScrollableHeight == 0, "All categories and preferences fit on a short display");
+        var interval = (Border)window.RotationControls.Children[1];
+        var edge = interval.TranslatePoint(new Point(interval.ActualWidth, 0), window);
+        Check(edge.X < window.ActualWidth && window.RotationControls.TranslatePoint(new Point(), window).X >
+            window.TimersButton.TranslatePoint(new Point(window.TimersButton.ActualWidth, 0), window).X,
+            "Rotation label and field fit on a narrow display");
+        window.TimersButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (capture) SaveScreenshot(window, "compact-timers", "artifacts/layout");
+        var row = (Grid)((StackPanel)window.Schedule.Children[0]).Children[1];
+        Check(row.ColumnDefinitions[0].ActualWidth >= 185, "Reminder titles remain readable with individual timers");
+        window.RotateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Width = originalWidth;
+        window.Height = originalHeight;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+    }
+
     private static void CheckArt()
     {
         Check(Cue.All.Select(x => x.Kind).Order().SequenceEqual(Enum.GetValues<ReminderKind>()), "Every reminder has one cue");
@@ -229,15 +254,15 @@ internal static class Program
         return pixels;
     }
 
-    private static void SaveScreenshot(Window window, string name)
+    private static void SaveScreenshot(Window window, string name, string folder = "docs/images")
     {
-        Directory.CreateDirectory("docs/images");
+        Directory.CreateDirectory(folder);
         var content = (FrameworkElement)window.Content;
         var bmp = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bmp.Render(content);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bmp));
-        using var stream = File.Create($"docs/images/{name}.png");
+        using var stream = File.Create(Path.Combine(folder, $"{name}.png"));
         encoder.Save(stream);
     }
 

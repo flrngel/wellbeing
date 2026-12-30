@@ -33,6 +33,7 @@ internal partial class SettingsWindow : Window
         RotationControls.Children.Add(NumberBox("Rotation", "min", 1, 240, () => _settings.RotationMinutes, n => _settings.RotationMinutes = n));
         foreach (var cue in Cue.All) AddReminder(cue);
         UpdateTiming();
+        SizeChanged += AdjustLayout;
         BuildOptions();
         SelectPage(RemindersButton);
         PreviewMouseDown += (_, e) =>
@@ -106,7 +107,7 @@ internal partial class SettingsWindow : Window
     private readonly Dictionary<Cue, ReminderRow> _rows = [];
     private readonly Dictionary<string, (Button Nav, TextBlock Count, Brush Color)> _groups = [];
     private string? _group;
-    private sealed record ReminderRow(StackPanel Container, Grid Layout, Border Interval, CheckBox Switch, Action Refresh);
+    private sealed record ReminderRow(StackPanel Container, Grid Layout, Border Icon, Border Interval, CheckBox Switch, Action Refresh);
     private static readonly string[] Palette = ["#286F66", "#446993", "#705C92", "#986043", "#3E6879", "#356862"];
 
     private void BuildCategories()
@@ -147,7 +148,7 @@ internal partial class SettingsWindow : Window
         var container = new StackPanel();
         Schedule.Children.Add(container);
         var row = Row(container, 71, 0, 100, 85, 55);
-        var name = Place(row, new DockPanel { VerticalAlignment = VerticalAlignment.Center }, 0);
+        var name = Place(row, new DockPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 4, 6) }, 0);
         var icon = new Border
         {
             Width = 54, Height = 44, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 13, 0),
@@ -189,7 +190,7 @@ internal partial class SettingsWindow : Window
             ShowEnabled();
             UpdateCounts();
         }), 3);
-        _rows.Add(cue, new ReminderRow(container, row, interval, toggle, ShowEnabled));
+        _rows.Add(cue, new ReminderRow(container, row, icon, interval, toggle, ShowEnabled));
     }
 
     private Border NumberBox(string name, string unit, int min, int max, Func<int> read, Action<int> write)
@@ -409,6 +410,28 @@ internal partial class SettingsWindow : Window
         Save();
     }
 
+    private bool _compact;
+
+    private void AdjustLayout(object sender, SizeChangedEventArgs e)
+    {
+        bool shortWindow = e.NewSize.Height < 640;
+        Landscape.Visibility = shortWindow ? Visibility.Collapsed : Visibility.Visible;
+        CompactBackground.Visibility = shortWindow ? Visibility.Visible : Visibility.Collapsed;
+        Navigation.Margin = new Thickness(0, 0, 0, shortWindow ? 115 : 141);
+        bool dense = e.NewSize.Height < 530;
+        Brand.Margin = dense ? new Thickness(22, 8, 0, 5) : new Thickness(22, 22, 0, 18);
+        foreach (var button in _groups.Values.Select(pair => pair.Nav).Append(RemindersButton).Append(PreferencesButton))
+            button.Height = dense ? 29 : 37;
+
+        bool compact = e.NewSize.Width < 790;
+        if (compact == _compact) return;
+        _compact = compact;
+        NavigationColumn.Width = new GridLength(compact ? 216 : 234);
+        MainContent.Margin = compact ? new Thickness(14, 35, 26, 16) : new Thickness(32, 35, 32, 16);
+        RotationLead.Text = compact ? "Every" : "One reminder every";
+        UpdateTiming();
+    }
+
     private void UpdateTiming()
     {
         bool rotate = _settings.RotateReminders;
@@ -422,9 +445,15 @@ internal partial class SettingsWindow : Window
         }
         Every.Visibility = rotate ? Visibility.Collapsed : Visibility.Visible;
         RotationControls.Visibility = rotate ? Visibility.Visible : Visibility.Collapsed;
+        var columns = ListHeader.ColumnDefinitions;
+        columns[1].Width = new GridLength(rotate ? 0 : _compact ? 90 : 100);
+        columns[2].Width = new GridLength(_compact ? 58 : 85);
+        columns[3].Width = new GridLength(_compact ? 46 : 55);
         foreach (var row in _rows.Values)
         {
-            row.Layout.ColumnDefinitions[1].Width = new GridLength(rotate ? 0 : 100);
+            for (var index = 1; index < columns.Count; index++)
+                row.Layout.ColumnDefinitions[index].Width = columns[index].Width;
+            row.Icon.Visibility = _compact && !rotate ? Visibility.Collapsed : Visibility.Visible;
             row.Interval.Visibility = Every.Visibility;
         }
     }
