@@ -9,6 +9,7 @@ var tests = new (string Name, Action Run)[]
     (nameof(SpacingAndFairness), SpacingAndFairness),
     (nameof(SpacingUsesDeliveryTime), SpacingUsesDeliveryTime),
     (nameof(SuspensionStartsFresh), SuspensionStartsFresh),
+    (nameof(PreviewDefersOnlyDelivery), PreviewDefersOnlyDelivery),
     (nameof(LongGapsDiscardStaleReminders), LongGapsDiscardStaleReminders),
     (nameof(BackwardsClockStartsFresh), BackwardsClockStartsFresh),
     (nameof(ReconfigureDetectsInPlaceChanges), ReconfigureDetectsInPlaceChanges),
@@ -116,6 +117,18 @@ void SuspensionStartsFresh()
     Equal(resume.AddMinutes(1), scheduler.NextDue);
     Equal(null, scheduler.Tick(resume.AddSeconds(59), false));
     Equal(ReminderKind.Blink, scheduler.Tick(resume.AddMinutes(1), false));
+}
+
+void PreviewDefersOnlyDelivery()
+{
+    var scheduler = new Scheduler(EnabledOnly(ReminderKind.Blink), start);
+    Equal(null, scheduler.Tick(start, true));
+    Equal(null, scheduler.Tick(start.AddSeconds(10), false, displayAvailable: false));
+    Equal(start.AddSeconds(70), scheduler.NextDue);
+    Equal(null, scheduler.Tick(start.AddSeconds(70), false, displayAvailable: false));
+    Equal(start.AddSeconds(70), scheduler.NextDue);
+    Equal(ReminderKind.Blink, scheduler.Tick(start.AddSeconds(74), false));
+    Equal(start.AddSeconds(134), scheduler.NextDue);
 }
 
 void LongGapsDiscardStaleReminders()

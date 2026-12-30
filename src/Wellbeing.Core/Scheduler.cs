@@ -50,7 +50,7 @@ public sealed class Scheduler
     }
 
     /// <summary>Polls the current state. A gap of two minutes or a backwards clock jump restarts all intervals.</summary>
-    public ReminderKind? Tick(DateTimeOffset now, bool suspended)
+    public ReminderKind? Tick(DateTimeOffset now, bool suspended, bool displayAvailable = true)
     {
         var wasSuspended = isSuspended;
         isSuspended = suspended;
@@ -66,7 +66,8 @@ public sealed class Scheduler
             return null;
         }
 
-        if (now < nextAllowed)
+        // Previews occupy the display, but must not block resume or consume a deadline.
+        if (!displayAvailable || now < nextAllowed)
             return null;
 
         // Select the oldest pending deadline. Enum order gives ties a stable order.
