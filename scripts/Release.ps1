@@ -29,8 +29,8 @@ try {
     $target = Join-Path $repo "artifacts/release/$version"
     $null = [IO.Directory]::CreateDirectory($stage)
     Invoke-DotNetBuildStep publish src/Wellbeing/Wellbeing.csproj -c Release -r win-x64 --self-contained true -o $payload `
-        --disable-build-servers -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-        -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false
+        --disable-build-servers '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' `
+        '-p:EnableCompressionInSingleFile=true' '-p:DebugType=None' '-p:DebugSymbols=false'
 
     $app = Get-Item (Join-Path $payload 'Wellbeing.exe')
     if ($app.VersionInfo.FileVersion -ne "$version.0") { throw "Mismatched app version: $($app.VersionInfo.FileVersion)" }
