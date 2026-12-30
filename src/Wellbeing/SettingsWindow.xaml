@@ -91,7 +91,8 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </Window.Resources>
-    <Grid Background="#FEFFFE">
+    <Grid>
+    <Grid x:Name="SettingsSurface" Background="#FEFFFE">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="234"/>
             <ColumnDefinition Width="*"/>
@@ -268,10 +269,16 @@
                 </DockPanel>
             </Grid>
         </Grid>
-        <Border x:Name="Shade" Grid.ColumnSpan="2" Background="#D510302D" Visibility="Collapsed"
-                MouseLeftButtonDown="StopPreview" Cursor="Hand" WindowChrome.IsHitTestVisibleInChrome="True">
-            <TextBlock VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,36"
-                       Text="Click to end preview" FontSize="13" Foreground="White"/>
+    </Grid>
+        <Border x:Name="Shade" Background="#D510302D" Visibility="Collapsed" Focusable="True"
+                AutomationProperties.Name="End preview" MouseLeftButtonDown="StopPreview" Cursor="Hand"
+                WindowChrome.IsHitTestVisibleInChrome="True">
+            <Grid>
+                <ContentControl x:Name="PreviewHost" Focusable="False" IsHitTestVisible="False"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                <TextBlock VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,34"
+                           Text="Click or press Esc to end preview" FontSize="13" Foreground="White"/>
+            </Grid>
         </Border>
     </Grid>
 </Window>

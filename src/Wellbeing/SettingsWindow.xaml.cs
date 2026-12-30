@@ -17,6 +17,8 @@ internal partial class SettingsWindow : Window
     private static readonly Brush Ink = Paint("#182F2C");
     private static readonly Brush Muted = Paint("#5B716D");
     private TextBlock? _lockExplanation;
+    private Button? _previewButton;
+    internal bool IsPreviewing => PreviewHost.Content is CuePlayer;
 
     internal SettingsWindow(App app)
     {
@@ -33,12 +35,27 @@ internal partial class SettingsWindow : Window
         UpdateTiming();
         BuildOptions();
         SelectPage(RemindersButton);
-        Closing += (_, _) => Keyboard.ClearFocus();
+        PreviewMouseDown += (_, e) =>
+        {
+            if (Keyboard.FocusedElement is TextBox { Tag: Border editor } &&
+                e.OriginalSource is Visual target && target != editor && !editor.IsAncestorOf(target))
+                Keyboard.ClearFocus();
+        };
+        Deactivated += (_, _) =>
+        {
+            if (Keyboard.FocusedElement is TextBox field && Window.GetWindow(field) == this)
+                Keyboard.ClearFocus();
+        };
+        Closing += (_, _) =>
+        {
+            EndPreview(restoreFocus: false);
+            Keyboard.ClearFocus();
+        };
         PreviewKeyDown += (_, e) =>
         {
-            if (Shade.IsVisible && e.Key == Key.Escape)
+            if (IsPreviewing && e.Key is Key.Escape or Key.Enter or Key.Space)
             {
-                _app.Dismiss();
+                EndPreview();
                 e.Handled = true;
             }
         };
@@ -159,7 +176,7 @@ internal partial class SettingsWindow : Window
             }
         }, 2);
         AutomationProperties.SetName(preview, "Preview " + cue.Title);
-        preview.Click += (_, _) => _app.Preview(cue);
+        preview.Click += (_, _) => StartPreview(cue, preview);
         void ShowEnabled()
         {
             title.Foreground = rule.Enabled ? Ink : Muted;
@@ -186,6 +203,7 @@ internal partial class SettingsWindow : Window
         };
         var field = new TextBox
         {
+            Tag = host,
             Width = 35, Padding = new Thickness(0), TextAlignment = TextAlignment.Right,
             Foreground = Ink, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
             Text = read().ToString(), FontSize = 14, MaxLength = 3, VerticalContentAlignment = VerticalAlignment.Center
@@ -431,11 +449,27 @@ internal partial class SettingsWindow : Window
         PauseIcon.Data = Geometry.Parse(_app.ManuallyPaused ? "M0 0 L10 6 0 12 Z" : "M0 0 H3 V11 H0Z M7 0 H10 V11 H7Z");
     }
 
-    internal void SetPreview(bool active)
+    private void StartPreview(Cue cue, Button button)
     {
-        Shade.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        Schedule.IsEnabled = Options.IsEnabled = Timing.IsEnabled = Categories.IsEnabled = !active;
-        Selection.IsEnabled = PreferencesButton.IsEnabled = RemindersButton.IsEnabled = !active;
+        _app.Dismiss();
+        _previewButton = button;
+        var player = new CuePlayer(cue, _settings);
+        player.Completed += (_, _) => EndPreview();
+        PreviewHost.Content = player;
+        Shade.Visibility = Visibility.Visible;
+        SettingsSurface.IsEnabled = false;
+        Shade.Focus();
+    }
+
+    internal void EndPreview(bool restoreFocus = true)
+    {
+        if (PreviewHost.Content is not CuePlayer player) return;
+        player.Stop();
+        PreviewHost.Content = null;
+        Shade.Visibility = Visibility.Collapsed;
+        SettingsSurface.IsEnabled = true;
+        if (restoreFocus && IsActive) _previewButton?.Focus();
+        _previewButton = null;
     }
 
     private void PauseClicked(object sender, RoutedEventArgs e)
@@ -446,5 +480,5 @@ internal partial class SettingsWindow : Window
 
     private void Minimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void HideSettings(object sender, RoutedEventArgs e) => Close();
-    private void StopPreview(object sender, MouseButtonEventArgs e) => _app.Dismiss();
+    private void StopPreview(object sender, MouseButtonEventArgs e) => EndPreview();
 }

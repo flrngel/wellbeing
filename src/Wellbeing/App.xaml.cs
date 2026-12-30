@@ -193,8 +193,9 @@ public partial class App : Application
             : Settings.OnlyWhenActive && Desktop.Idle ? "Paused while idle"
             : Settings.PauseInFullscreen && Desktop.FullScreen ? "Full-screen app"
             : "";
-        if (_locked || _sleeping || (_status != "" && !_previewing)) Dismiss();
-        if (_scheduler.Tick(now, _status != "", displayAvailable: _overlays.Count == 0) is { } kind)
+        if (_locked || _sleeping || (_status != "" && !_previewing && _overlays.Count != 0)) Dismiss();
+        bool available = _overlays.Count == 0 && _window?.IsPreviewing != true;
+        if (_scheduler.Tick(now, _status != "", displayAvailable: available) is { } kind)
             ShowCue(Cue.Get(kind), false);
         UpdateStatus();
     }
@@ -215,7 +216,6 @@ public partial class App : Application
     {
         Dismiss();
         _previewing = preview;
-        _window?.SetPreview(preview);
         var screens = Settings.AllDisplays ? Forms.Screen.AllScreens : [Desktop.CurrentScreen];
         foreach (var screen in screens)
         {
@@ -224,7 +224,7 @@ public partial class App : Application
             overlay.Closed += (_, _) =>
             {
                 _overlays.Remove(overlay);
-                if (_overlays.Count == 0) { _previewing = false; _window?.SetPreview(false); }
+                if (_overlays.Count == 0) _previewing = false;
             };
             overlay.Show();
         }
@@ -232,6 +232,7 @@ public partial class App : Application
 
     internal void Dismiss()
     {
+        _window?.EndPreview();
         foreach (var overlay in _overlays.ToArray()) overlay.Close();
     }
 

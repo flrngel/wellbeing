@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -68,6 +69,7 @@ internal static class Program
         var window = app.Windows.OfType<SettingsWindow>().Single();
         Check(window.IsVisible && window.Schedule.Children.Count == Cue.All.Count, "Settings show all 36 rows");
         if (capture) SaveScreenshot(window, "reminders");
+        await CheckEditingAndPreview(app, window, store);
         var groups = window.Categories.Children.OfType<Button>().ToArray();
         Check(groups.Length == 6, "Settings list all six categories");
         foreach (var group in groups)
@@ -166,6 +168,33 @@ internal static class Program
         menu.Items[menu.Items.Count - 1].PerformClick();
         await Task.Delay(80);
         Check(app.Tray.Visible && !app.Dispatcher.HasShutdownStarted, "Locked Exit cannot shut down the tray");
+    }
+
+    private static async Task CheckEditingAndPreview(App app, SettingsWindow window, PreferenceStore store)
+    {
+        var interval = (Border)window.RotationControls.Children[1];
+        var field = (TextBox)((StackPanel)interval.Child).Children[0];
+        var original = app.Settings.RotationMinutes;
+        field.Focus();
+        field.Text = "23";
+        window.Heading.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+            { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        Check(store.Load().RotationMinutes == 23, "Clicking blank space commits an interval edit");
+        field.Focus();
+        field.Text = original.ToString();
+        Keyboard.ClearFocus();
+        var container = (StackPanel)window.Schedule.Children[0];
+        var row = (Grid)container.Children[1];
+        var play = row.Children.OfType<Button>().Single();
+        play.Focus();
+        play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(window.Shade.IsVisible && !app.Windows.OfType<Overlay>().Any(),
+            "The settings preview stays inside the settings window");
+        Check(window.Shade.IsKeyboardFocusWithin, "The preview has a keyboard dismissal target");
+        app.Dismiss();
+        Check(!window.Shade.IsVisible && play.IsKeyboardFocused, "Dismissal returns focus to the preview button");
+        Check(store.Load().RotationMinutes == original, "Editing restores the original interval");
     }
 
     private static void CheckArt()
