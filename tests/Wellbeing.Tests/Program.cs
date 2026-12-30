@@ -5,6 +5,9 @@ var start = new DateTimeOffset(2026, 1, 10, 9, 0, 0, TimeSpan.Zero);
 var tests = new (string Name, Action Run)[]
 {
     (nameof(DefaultsAndRanges), DefaultsAndRanges),
+    (nameof(RotateWithoutRepeats), RotateWithoutRepeats),
+    (nameof(RotationHandlesChanges), RotationHandlesChanges),
+    (nameof(UpgradingPreservesSchedule), UpgradingPreservesSchedule),
     (nameof(BoundariesAndDisabledReminders), BoundariesAndDisabledReminders),
     (nameof(SpacingAndFairness), SpacingAndFairness),
     (nameof(SpacingUsesDeliveryTime), SpacingUsesDeliveryTime),
@@ -49,9 +52,14 @@ static void DefaultsAndRanges()
     Equal(false, preferences.AllDisplays);
     Equal(6, preferences.DurationSeconds);
     Equal(Enum.GetValues<ReminderKind>().Length, preferences.Reminders.Count);
-    Equal("Blink,Distance,Posture,Feet,Shoulders,Stand", string.Join(',',
-        preferences.Reminders.Where(rule => rule.Value.Enabled).Select(rule => rule.Key)));
-    Equal(preferences.Reminders.Count, preferences.Reminders.Values.Select(rule => rule.Minutes).Distinct().Count());
+    Equal(36, preferences.Reminders.Count);
+    Equal(19, preferences.Reminders.Values.Count(r => r.Enabled));
+    Equal(true, preferences.RotateReminders);
+    Equal(10, preferences.RotationMinutes);
+    preferences.RotationMinutes = 0;
+    Equal(1, preferences.RotationMinutes);
+    preferences.RotationMinutes = 500;
+    Equal(240, preferences.RotationMinutes);
 
     preferences.DurationSeconds = -1;
     Equal(3, preferences.DurationSeconds);
@@ -65,6 +73,77 @@ static void DefaultsAndRanges()
     Equal(240, blink.Minutes);
     Equal(10, new Preferences().Reminders[ReminderKind.Blink].Minutes);
 }
+
+void RotateWithoutRepeats()
+{
+    var settings = new Preferences { RotationMinutes = 1 };
+    foreach (var rule in settings.Reminders.Values) rule.Enabled = true;
+    var scheduler = new Scheduler(settings, start);
+    var seen = new HashSet<ReminderKind>();
+    string? previous = null;
+    for (int i = 1; i <= settings.Reminders.Count; i++)
+    {
+        var next = start.AddMinutes(i);
+        Equal(next, scheduler.NextDue);
+        Equal(null, scheduler.Tick(next.AddTicks(-1), false));
+        var kind = scheduler.Tick(next, false)!.Value;
+        Equal(true, seen.Add(kind));
+        if (i <= 30) Equal(false, Cue.Get(kind).Group == previous);
+        previous = Cue.Get(kind).Group;
+        scheduler.Reconfigure(settings, next);
+    }
+    Equal(36, seen.Count);
+    Equal(ReminderKind.Blink, scheduler.Tick(start.AddMinutes(37), false));
+}
+
+void RotationHandlesChanges()
+{
+    var settings = EnabledOnly(ReminderKind.HeadBack, ReminderKind.Feet, ReminderKind.Walk);
+    settings.RotateReminders = true;
+    settings.RotationMinutes = 1;
+    var scheduler = new Scheduler(settings, start);
+    Equal(ReminderKind.HeadBack, scheduler.Tick(start.AddMinutes(1), false));
+    settings.Reminders[ReminderKind.Feet].Enabled = false;
+    scheduler.Reconfigure(settings, start.AddSeconds(98));
+    Equal(start.AddMinutes(2), scheduler.NextDue);
+    Equal(null, scheduler.Tick(start.AddMinutes(2), false, false));
+    Equal(ReminderKind.Walk, scheduler.Tick(start.AddSeconds(125), false));
+    Equal(null, scheduler.Tick(start.AddSeconds(156), true));
+    Equal(null, scheduler.NextDue);
+    scheduler.Tick(start.AddSeconds(170), false);
+    Equal(start.AddSeconds(230), scheduler.NextDue);
+    Equal(ReminderKind.HeadBack, scheduler.Tick(start.AddSeconds(230), false));
+    foreach (var rule in settings.Reminders.Values) rule.Enabled = false;
+    scheduler.Reconfigure(settings, start.AddSeconds(235));
+    Equal(null, scheduler.NextDue);
+    settings.Reminders[ReminderKind.Walk].Enabled = true;
+    settings.RotationMinutes = 7;
+    scheduler.Reconfigure(settings, start.AddSeconds(240));
+    Equal(start.AddMinutes(11), scheduler.NextDue);
+    settings.RotateReminders = false;
+    scheduler.Reconfigure(settings, start.AddSeconds(250));
+    Equal(start.AddSeconds(310), scheduler.NextDue);
+}
+
+static void UpgradingPreservesSchedule() => WithNewPath((path, store) =>
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, """
+        {"exitLocked":true,"durationSeconds":9,"reminders":{"blink":{"enabled":false,"minutes":13},
+          "water":{"enabled":true,"minutes":107}}}
+        """);
+    var upgraded = store.Load();
+    Equal(false, upgraded.RotateReminders);
+    Equal(9, upgraded.DurationSeconds);
+    Equal(true, upgraded.ExitLocked);
+    Equal(13, upgraded.Reminders[ReminderKind.Blink].Minutes);
+    Equal(false, upgraded.Reminders[ReminderKind.Blink].Enabled);
+    Equal(true, upgraded.Reminders[ReminderKind.Water].Enabled);
+    Equal(107, upgraded.Reminders[ReminderKind.Water].Minutes);
+    Equal(false, upgraded.Reminders.Any(r => r.Key > ReminderKind.Water && r.Value.Enabled));
+    store.Save(upgraded);
+    Equal(false, store.Load().RotateReminders);
+});
 
 void BoundariesAndDisabledReminders()
 {
@@ -198,7 +277,8 @@ static void PreferencesRoundTrip() => WithNewPath((path, store) =>
         ShowCaptions = false,
         OnlyWhenActive = false,
         AllDisplays = true,
-        DurationSeconds = 14
+        DurationSeconds = 14,
+        RotationMinutes = 17
     };
     preferences.Reminders[ReminderKind.Hands].Enabled = true;
     preferences.Reminders[ReminderKind.Hands].Minutes = 120;
@@ -215,6 +295,8 @@ static void PreferencesRoundTrip() => WithNewPath((path, store) =>
     Equal(false, loaded.OnlyWhenActive);
     Equal(true, loaded.AllDisplays);
     Equal(13, loaded.DurationSeconds);
+    Equal(17, loaded.RotationMinutes);
+    Equal(true, loaded.RotateReminders);
     foreach (var (kind, rule) in preferences.Reminders)
     {
         Equal(rule.Enabled, loaded.Reminders[kind].Enabled);
@@ -294,7 +376,7 @@ static void FailedReplacementKeepsPreviousFile() => WithNewPath((path, store) =>
 
 static Preferences EnabledOnly(params ReminderKind[] enabled)
 {
-    var preferences = new Preferences();
+    var preferences = new Preferences { RotateReminders = false };
     foreach (var (kind, rule) in preferences.Reminders)
     {
         rule.Enabled = enabled.Contains(kind);

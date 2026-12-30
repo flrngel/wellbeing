@@ -8,6 +8,8 @@ public sealed class Scheduler
     private static readonly ReminderKind[] ReminderKinds = Enum.GetValues<ReminderKind>();
 
     private readonly Dictionary<ReminderKind, Timer> timers = [];
+    private readonly Queue<ReminderKind> rotation = new();
+    private Timer? rotationTimer;
     private DateTimeOffset lastPoll;
     private DateTimeOffset? nextAllowed;
     private bool isSuspended;
@@ -22,10 +24,10 @@ public sealed class Scheduler
     {
         get
         {
-            if (isSuspended || timers.Count == 0)
+            if (isSuspended || (rotationTimer is null && timers.Count == 0))
                 return null;
 
-            var earliest = timers.Values.Min(timer => timer.Due);
+            var earliest = rotationTimer?.Due ?? timers.Values.Min(timer => timer.Due);
             return nextAllowed is { } allowed && allowed > earliest ? allowed : earliest;
         }
     }
@@ -34,6 +36,14 @@ public sealed class Scheduler
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
+        if (preferences.RotateReminders)
+        {
+            timers.Clear();
+            ConfigureRotation(preferences, now);
+            return;
+        }
+        rotation.Clear();
+        rotationTimer = null;
         foreach (var kind in ReminderKinds)
         {
             var rule = preferences.RuleFor(kind);
@@ -47,6 +57,23 @@ public sealed class Scheduler
             if (!timers.TryGetValue(kind, out var timer) || timer.Interval != interval)
                 timers[kind] = new Timer(interval, now + interval);
         }
+    }
+
+    private void ConfigureRotation(Preferences preferences, DateTimeOffset now)
+    {
+        // Interleave body regions. Keep the next turn stable across preference edits.
+        var enabled = Cue.All.Where(c => preferences.RuleFor(c.Kind).Enabled)
+            .GroupBy(c => c.Group)
+            .OrderByDescending(group => group.Any(c => c.Kind == ReminderKind.Blink))
+            .SelectMany(group => group.Select((cue, index) => (cue.Kind, index)))
+            .OrderBy(item => item.index).Select(item => item.Kind).ToArray();
+        var order = rotation.Where(enabled.Contains).Union(enabled).ToArray();
+        rotation.Clear();
+        foreach (var kind in order) rotation.Enqueue(kind);
+
+        var interval = TimeSpan.FromMinutes(preferences.RotationMinutes);
+        if (rotation.Count == 0) rotationTimer = null;
+        else if (rotationTimer?.Interval != interval) rotationTimer = new Timer(interval, now + interval);
     }
 
     /// <summary>Polls the current state. A gap of two minutes or a backwards clock jump restarts all intervals.</summary>
@@ -69,6 +96,16 @@ public sealed class Scheduler
         // Previews occupy the display, but must not block resume or consume a deadline.
         if (!displayAvailable || now < nextAllowed)
             return null;
+
+        if (rotationTimer is { } cycle)
+        {
+            if (now < cycle.Due) return null;
+            var selected = rotation.Dequeue();
+            rotation.Enqueue(selected);
+            cycle.Due = now + cycle.Interval;
+            nextAllowed = now + MinimumSpacing;
+            return selected;
+        }
 
         // Select the oldest pending deadline. Enum order gives ties a stable order.
         ReminderKind? next = null;
@@ -100,6 +137,7 @@ public sealed class Scheduler
         foreach (var timer in timers.Values)
             timer.Due = now + timer.Interval;
 
+        if (rotationTimer is { } cycle) cycle.Due = now + cycle.Interval;
         lastPoll = now;
         nextAllowed = null;
     }

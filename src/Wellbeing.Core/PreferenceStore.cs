@@ -94,12 +94,16 @@ public sealed class PreferenceStore(string path)
         public bool? ShowCaptions { get; set; }
         public bool? OnlyWhenActive { get; set; }
         public bool? AllDisplays { get; set; }
+        public bool? RotateReminders { get; set; }
+        public int? RotationMinutes { get; set; }
         public int? DurationSeconds { get; set; }
         public Dictionary<string, JsonElement>? Reminders { get; set; }
 
         public Preferences ToPreferences()
         {
-            var preferences = new Preferences();
+            var preferences = RotateReminders is null ? Preferences.LegacyDefaults() : new Preferences();
+            preferences.RotateReminders = RotateReminders ?? preferences.RotateReminders;
+            preferences.RotationMinutes = RotationMinutes ?? preferences.RotationMinutes;
             preferences.ExitLocked = ExitLocked ?? preferences.ExitLocked;
             preferences.PauseInFullscreen = PauseInFullscreen ?? preferences.PauseInFullscreen;
             preferences.ReducedMotion = ReducedMotion ?? preferences.ReducedMotion;
