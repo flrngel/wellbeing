@@ -195,7 +195,9 @@ public partial class App : Application
             : "";
         if (_locked || _sleeping || (_status != "" && !_previewing && _overlays.Count != 0)) Dismiss();
         bool available = _overlays.Count == 0 && _window?.IsPreviewing != true;
-        if (_scheduler.Tick(now, _status != "", displayAvailable: available) is { } kind)
+        bool suspended = _locked || _sleeping || ManuallyPaused;
+        if (_scheduler.Tick(now, suspended, displayAvailable: available,
+            pauseCountdown: !suspended && _status != "") is { } kind)
             ShowCue(Cue.Get(kind), false);
         UpdateStatus();
     }

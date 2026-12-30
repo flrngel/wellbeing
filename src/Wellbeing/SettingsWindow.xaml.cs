@@ -288,8 +288,8 @@ internal partial class SettingsWindow : Window
         Setting("Reduce motion", "Show a still illustration instead of an animation.",
             _settings.ReducedMotion, v => _settings.ReducedMotion = v);
         Setting("Show on all displays", "When off, use the display with the active window.", _settings.AllDisplays, v => _settings.AllDisplays = v);
-        Setting("Pause in full screen", "Restart timers when you leave a full-screen app.", _settings.PauseInFullscreen, v => _settings.PauseInFullscreen = v);
-        Setting("Pause when idle", "After 5 idle minutes, restart timers on your return.", _settings.OnlyWhenActive, v => _settings.OnlyWhenActive = v);
+        Setting("Pause in full screen", "Resume the countdown when you leave full screen.", _settings.PauseInFullscreen, v => _settings.PauseInFullscreen = v);
+        Setting("Pause when idle", "After 5 idle minutes, hold the countdown until you return.", _settings.OnlyWhenActive, v => _settings.OnlyWhenActive = v);
 
         var startup = new CheckBox { Style = (Style)Resources["Switch"] };
         AutomationProperties.SetName(startup, "Start with Windows");

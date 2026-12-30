@@ -15,6 +15,7 @@ public sealed class Scheduler
     private DateTimeOffset lastPoll;
     private DateTimeOffset? nextAllowed;
     private bool isSuspended;
+    private DateTimeOffset? pausedAt;
 
     public Scheduler(Preferences preferences, DateTimeOffset now)
     {
@@ -26,7 +27,7 @@ public sealed class Scheduler
     {
         get
         {
-            if (isSuspended || (rotationTimer is null && timers.Count == 0))
+            if (isSuspended || pausedAt.HasValue || (rotationTimer is null && timers.Count == 0))
                 return null;
 
             var earliest = rotationTimer?.Due ?? timers.Values.Min(timer => timer.Due);
@@ -37,6 +38,8 @@ public sealed class Scheduler
     public void Reconfigure(Preferences preferences, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(preferences);
+        // A new interval set while paused must start at resume, like the existing deadlines.
+        now = pausedAt ?? now;
 
         if (preferences.RotateReminders)
         {
@@ -102,7 +105,7 @@ public sealed class Scheduler
     }
 
     /// <summary>Polls the current state. A gap of two minutes or a backwards clock jump restarts all intervals.</summary>
-    public ReminderKind? Tick(DateTimeOffset now, bool suspended, bool displayAvailable = true)
+    public ReminderKind? Tick(DateTimeOffset now, bool suspended, bool displayAvailable = true, bool pauseCountdown = false)
     {
         var wasSuspended = isSuspended;
         isSuspended = suspended;
@@ -110,12 +113,31 @@ public sealed class Scheduler
         lastPoll = now;
 
         if (suspended)
+        {
+            pausedAt = null;
             return null;
+        }
 
         if (wasSuspended || pollGap < TimeSpan.Zero || pollGap >= LongPollGap)
         {
             Reset(now);
+            if (pauseCountdown) pausedAt = now;
             return null;
+        }
+
+        // Idle and full-screen pauses freeze time. Manual pauses, lock and sleep still reset it.
+        if (pauseCountdown)
+        {
+            pausedAt ??= now;
+            return null;
+        }
+        if (pausedAt is { } paused)
+        {
+            var delay = now - paused;
+            foreach (var timer in timers.Values) timer.Due += delay;
+            if (rotationTimer is not null) rotationTimer.Due += delay;
+            nextAllowed += delay;
+            pausedAt = null;
         }
 
         // Previews occupy the display, but must not block resume or consume a deadline.
@@ -166,6 +188,7 @@ public sealed class Scheduler
         if (rotationTimer is { } cycle) cycle.Due = now + cycle.Interval;
         lastPoll = now;
         nextAllowed = null;
+        pausedAt = null;
     }
 
     private sealed class Timer(TimeSpan interval, DateTimeOffset due)

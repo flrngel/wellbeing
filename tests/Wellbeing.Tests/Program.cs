@@ -14,6 +14,9 @@ var tests = new (string Name, Action Run)[]
     (nameof(SpacingAndFairness), SpacingAndFairness),
     (nameof(SpacingUsesDeliveryTime), SpacingUsesDeliveryTime),
     (nameof(SuspensionStartsFresh), SuspensionStartsFresh),
+    (nameof(AutomaticPausesKeepRotationProgress), AutomaticPausesKeepRotationProgress),
+    (nameof(AutomaticPausesKeepIndividualDeadlines), AutomaticPausesKeepIndividualDeadlines),
+    (nameof(HardSuspensionOverridesAutomaticPauses), HardSuspensionOverridesAutomaticPauses),
     (nameof(PreviewDefersOnlyDelivery), PreviewDefersOnlyDelivery),
     (nameof(LongGapsDiscardStaleReminders), LongGapsDiscardStaleReminders),
     (nameof(BackwardsClockStartsFresh), BackwardsClockStartsFresh),
@@ -220,6 +223,48 @@ void SpacingUsesDeliveryTime()
     Equal(first.AddMinutes(1), scheduler.NextDue);
     Equal(null, scheduler.Tick(start.AddMinutes(2), false));
     Equal(ReminderKind.Distance, scheduler.Tick(first.AddMinutes(1), false));
+}
+
+void AutomaticPausesKeepRotationProgress()
+{
+    var scheduler = new Scheduler(new Preferences(), start);
+    for (int minute = 1; minute <= 14; minute++)
+    {
+        bool paused = minute is 5 or 6 or 10 or 11;
+        var due = scheduler.Tick(start.AddMinutes(minute), false, pauseCountdown: paused);
+        if (paused) Equal(null, scheduler.NextDue);
+        Equal(minute == 14 ? ReminderKind.Blink : (ReminderKind?)null, due);
+    }
+    Equal(start.AddMinutes(24), scheduler.NextDue);
+}
+
+void AutomaticPausesKeepIndividualDeadlines()
+{
+    var settings = EnabledOnly(ReminderKind.Feet, ReminderKind.Blink);
+    var scheduler = new Scheduler(settings, start);
+    scheduler.Tick(start.AddSeconds(50), false, pauseCountdown: true);
+    settings.Reminders[ReminderKind.Feet].Minutes = 2;
+    scheduler.Reconfigure(settings, start.AddSeconds(80));
+    scheduler.Tick(start.AddSeconds(130), false, pauseCountdown: true);
+    scheduler.Tick(start.AddSeconds(160), false);
+    Equal(start.AddSeconds(170), scheduler.NextDue);
+    Equal(ReminderKind.Blink, scheduler.Tick(start.AddSeconds(170), false));
+    settings.Reminders[ReminderKind.Blink].Enabled = false;
+    scheduler.Reconfigure(settings, start.AddSeconds(171));
+    Equal(start.AddSeconds(280), scheduler.NextDue);
+}
+
+void HardSuspensionOverridesAutomaticPauses()
+{
+    var scheduler = new Scheduler(new Preferences { RotationMinutes = 1 }, start);
+    scheduler.Tick(start.AddSeconds(40), false, pauseCountdown: true);
+    scheduler.Tick(start.AddSeconds(50), true);
+    scheduler.Tick(start.AddSeconds(70), false, pauseCountdown: true);
+    scheduler.Tick(start.AddSeconds(90), false);
+    Equal(start.AddSeconds(150), scheduler.NextDue);
+    scheduler.Tick(start.AddSeconds(110), false, pauseCountdown: true);
+    scheduler.Tick(start.AddSeconds(300), false);
+    Equal(start.AddSeconds(360), scheduler.NextDue);
 }
 
 void SuspensionStartsFresh()
