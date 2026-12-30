@@ -91,7 +91,7 @@ public static partial class MotionArt
     private static void DrawHeadBack(DrawingContext dc, double t)
     {
         double retract = Ease(t, .1, .8);
-        UpperSideBust(dc, P(Mix(153, 113, retract), Mix(77, 71, retract)), Mix(8, 0, retract), 108);
+        UpperSideBust(dc, P(Mix(141, 113, retract), Mix(79, 71, retract)), Mix(8, 0, retract), 108);
         UpperArrow(dc, P(85, 58), P(76, 58), P(65, 58), P(53, 58));
         dc.PushOpacity(.25 + .6 * retract);
         dc.DrawEllipse(Mint, null, P(106, 112), 3, 3);

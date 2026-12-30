@@ -83,7 +83,7 @@ public static partial class MotionArt
             Begin(g, 143, 112); Line(g, 146, 147);
         }));
         dc.DrawLine(LowerSeat, P(91, 111), P(149, 111));
-        dc.DrawGeometry(White, null, Shape(g =>
+        dc.DrawGeometry(Mist, Outline, Shape(g =>
         {
             Begin(g, 105, 68, true);
             Cubic(g, 107, 64, 113, 65, 115, 61);

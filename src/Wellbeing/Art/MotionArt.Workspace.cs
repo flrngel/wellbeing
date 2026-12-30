@@ -26,7 +26,9 @@ public static partial class MotionArt
         dc.DrawRoundedRectangle(Mist, Fine, new Rect(76, 126, 88, 24), 4, 4);
         dc.DrawLine(Quiet, P(110, 143), P(130, 143));
         for (int i = 0; i < 8; ++i) dc.DrawLine(Quiet, P(89 + i * 9, 134), P(91 + i * 9, 134));
-        dc.DrawGeometry(null, Detail, Fixed("M140 59 H178 M170 52 L178 59 170 66"));
+        dc.PushOpacity(1 - Ease(t, .32, .74));
+        dc.DrawGeometry(null, Detail, Fixed("M150 59 H186 M178 52 L186 59 178 66"));
+        dc.Pop();
         dc.PushOpacity(.25 + .75 * a);
         dc.DrawLine(Guide, P(120, 15), P(120, 23));
         dc.DrawLine(Guide, P(120, 157), P(120, 165));
