@@ -28,9 +28,10 @@ try {
     $stage = Join-Path $workDir 'packages'
     $target = Join-Path $repo "artifacts/release/$version"
     $null = [IO.Directory]::CreateDirectory($stage)
+    # Compress the downloads, keeping bundled assemblies memory-mappable when the tray starts.
     Invoke-DotNetBuildStep publish src/Wellbeing/Wellbeing.csproj -c Release -r win-x64 --self-contained true -o $payload `
         --disable-build-servers '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' `
-        '-p:EnableCompressionInSingleFile=true' '-p:DebugType=None' '-p:DebugSymbols=false'
+        '-p:EnableCompressionInSingleFile=false' '-p:DebugType=None' '-p:DebugSymbols=false'
 
     $app = Get-Item (Join-Path $payload 'Wellbeing.exe')
     if ($app.VersionInfo.FileVersion -ne "$version.0") { throw "Mismatched app version: $($app.VersionInfo.FileVersion)" }
@@ -39,7 +40,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root ThirdPartyNotices.txt) -Destination (Join-Path $payload 'DOTNET-NOTICES.txt')
     Copy-Item -LiteralPath docs/Guide.md -Destination (Join-Path $payload 'Guide.md')
     $zip = Join-Path $stage "Wellbeing-$version-win-x64-portable.zip"
-    [IO.Compression.ZipFile]::CreateFromDirectory($payload, $zip, [IO.Compression.CompressionLevel]::Fastest, $false)
+    [IO.Compression.ZipFile]::CreateFromDirectory($payload, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
     & "$PSScriptRoot/Build-Installer.ps1" -SourceDir $payload -OutputDir $stage -Version $version
 
     $files = @(Get-ChildItem $stage -File | Sort-Object Name)
