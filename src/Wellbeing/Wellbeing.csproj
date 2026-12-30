@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <ApplicationIcon>Assets/Wellbeing.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Wellbeing</AssemblyName>
@@ -9,6 +11,8 @@
   <ItemGroup>
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
+    <Resource Include="Assets/Wellbeing.ico" />
     <ProjectReference Include="../Wellbeing.Core/Wellbeing.Core.csproj" />
   </ItemGroup>
 </Project>
+
