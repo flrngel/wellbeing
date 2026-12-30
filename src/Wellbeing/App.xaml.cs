@@ -85,8 +85,12 @@ public partial class App : Application
         _menu = new Forms.ContextMenuStrip { ShowImageMargin = false };
         _menu.Items.Add("Open Wellbeing", null, (_, _) => OpenSettings());
         var preview = new Forms.ToolStripMenuItem("Preview reminder");
-        foreach (var cue in Cue.All)
-            preview.DropDownItems.Add(cue.Title, null, (_, _) => Preview(cue));
+        foreach (var group in Cue.All.GroupBy(cue => cue.Group))
+        {
+            var section = new Forms.ToolStripMenuItem(group.Key.Replace("&", "&&"));
+            foreach (var cue in group) section.DropDownItems.Add(cue.Title, null, (_, _) => Preview(cue));
+            preview.DropDownItems.Add(section);
+        }
         _menu.Items.Add(preview);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         var pause = new Forms.ToolStripMenuItem("Pause reminders");

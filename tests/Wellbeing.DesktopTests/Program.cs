@@ -53,7 +53,10 @@ internal static class Program
         Check(app.Tray?.Visible == true, "Tray icon appears");
         var menu = app.Tray!.ContextMenuStrip!;
         var previews = (Forms.ToolStripMenuItem)menu.Items[1];
-        Check(previews.DropDownItems.Count == Cue.All.Length, "Tray offers every preview");
+        var sections = previews.DropDownItems.OfType<Forms.ToolStripMenuItem>().ToArray();
+        var entries = sections.SelectMany(s => s.DropDownItems.OfType<Forms.ToolStripMenuItem>()).ToArray();
+        Check(sections.Length == 6 && entries.Select(x => x.Text).SequenceEqual(Cue.All.Select(c => c.Title)),
+            "All 36 previews are available in six tray categories");
         if (capture)
         {
             app.Settings.OnlyWhenActive = false;
@@ -63,8 +66,40 @@ internal static class Program
         menu.Items[0].PerformClick();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         var window = app.Windows.OfType<SettingsWindow>().Single();
-        Check(window.IsVisible && window.Schedule.Children.Count == 17, "Settings show all eight rows");
+        Check(window.IsVisible && window.Schedule.Children.Count == Cue.All.Count, "Settings show all 36 rows");
         if (capture) SaveScreenshot(window, "reminders");
+        var groups = window.Categories.Children.OfType<Button>().ToArray();
+        Check(groups.Length == 6, "Settings list all six categories");
+        foreach (var group in groups)
+        {
+            group.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            var category = (string)group.Tag;
+            int expected = Cue.All.Count(c => c.Group == category);
+            Check(window.Schedule.Children.OfType<StackPanel>().Count(r => r.IsVisible) == expected &&
+                window.Heading.Text == category, $"Filter {category} lists {expected} cues");
+        }
+        groups[3].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.TimersButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Check(!store.Load().RotateReminders && window.Every.IsVisible && !window.RotationControls.IsVisible,
+            "Individual timers expose local intervals and persist");
+        if (capture) SaveScreenshot(window, "legs");
+        var beforeSelection = store.Load();
+        window.ApplySelection(true);
+        var selected = store.Load();
+        Check(Cue.All.All(c => selected.Reminders[c.Kind].Enabled ==
+            (c.Group == groups[3].Tag.ToString() || beforeSelection.Reminders[c.Kind].Enabled)),
+            "Bulk enable respects category and preserves other selections");
+        window.ApplySelection(false);
+        Check(Cue.All.Where(c => c.Group == groups[3].Tag.ToString()).All(c => !store.Load().Reminders[c.Kind].Enabled), "Disable category");
+        window.ApplySelection(null);
+        Check(Cue.All.All(c => app.Settings.Reminders[c.Kind].Enabled == c.InStarterSet), "Restore starter selection");
+        window.RemindersButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.RotateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Check(store.Load().RotateReminders && !window.Every.IsVisible && window.RotationControls.IsVisible,
+            "Rotation restores the shared interval without losing the individual timers");
         window.PreferencesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         window.UpdateLayout();
         Check(window.Options.IsVisible && !window.Schedule.IsVisible, "Preferences navigation works");
@@ -87,9 +122,19 @@ internal static class Program
         window.Close();
         Check(app.Windows.Count == 0 && app.Tray.Visible, "Closing settings leaves the tray running");
 
+        foreach (var (entry, cue) in entries.Zip(Cue.All))
+        {
+            entry.PerformClick();
+            if (app.Windows.OfType<Overlay>().Single().Title != "Wellbeing · " + cue.Title)
+                throw new InvalidOperationException("Incorrect preview for " + cue.Title);
+        }
+        app.Dismiss();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(app.Windows.Count == 0, "Every tray item opens the matching cue and replaces its predecessor");
+
         app.Settings.DurationSeconds = 3;
         var foreground = GetForegroundWindow();
-        previews.DropDownItems[0].PerformClick();
+        entries.Single(x => x.Text == Cue.Get(ReminderKind.Blink).Title).PerformClick();
         await Task.Delay(350);
         var first = app.Windows.OfType<Overlay>().Single();
         var hwnd = new WindowInteropHelper(first).Handle;

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Wellbeing.Core;
+using Wellbeing.Art;
 using Path = System.Windows.Shapes.Path;
 
 namespace Wellbeing;
@@ -26,9 +27,12 @@ internal partial class SettingsWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         AppVersion.Text = $"v{App.Version}";
         DrawPines();
+        BuildCategories();
+        RotationControls.Children.Add(NumberBox("Rotation", "min", 1, 240, () => _settings.RotationMinutes, n => _settings.RotationMinutes = n));
         foreach (var cue in Cue.All) AddReminder(cue);
+        UpdateTiming();
         BuildOptions();
-        SelectPage(true);
+        SelectPage(RemindersButton);
         Closing += (_, _) => Keyboard.ClearFocus();
         PreviewKeyDown += (_, e) =>
         {
@@ -82,29 +86,68 @@ internal partial class SettingsWindow : Window
         return grid;
     }
 
+    private readonly Dictionary<Cue, ReminderRow> _rows = [];
+    private readonly Dictionary<string, (Button Nav, TextBlock Count, Brush Color)> _groups = [];
+    private string? _group;
+    private sealed record ReminderRow(StackPanel Container, Grid Layout, Border Interval, CheckBox Switch, Action Refresh);
+    private static readonly string[] Palette = ["#286F66", "#446993", "#705C92", "#986043", "#3E6879", "#356862"];
+
+    private void BuildCategories()
+    {
+        for (var i = 0; i < Cue.Groups.Count; i++)
+        {
+            var group = Cue.Groups[i];
+            var nav = new Button { Tag = group, Style = (Style)Resources["Nav"], HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var line = new DockPanel();
+            var count = new TextBlock { FontSize = 12, Foreground = Paint("#B0D6CB"), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(count, Dock.Right);
+            line.Children.Add(count);
+            line.Children.Add(new TextBlock { Text = group, FontSize = 13, Margin = new Thickness(14, 0, 0, 0) });
+            nav.Content = line;
+            nav.Click += Navigate;
+            AutomationProperties.SetName(nav, group);
+            _groups.Add(group, (nav, count, Paint(Palette[i % Palette.Length])));
+            Categories.Children.Add(nav);
+        }
+    }
+
+    private static DrawingImage Thumbnail(Cue cue)
+    {
+        var drawing = new DrawingGroup();
+        using (var dc = drawing.Open())
+        {
+            // Match the actual final pose and leave a consistent inset around every drawing.
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 240, 180));
+            MotionArt.Draw(dc, cue.Kind, 1);
+        }
+        drawing.Freeze();
+        return new DrawingImage(drawing);
+    }
+
     private void AddReminder(Cue cue)
     {
         var rule = _settings.Reminders[cue.Kind];
-        var row = Row(Schedule, 62, 0, 100, 95, 55);
-        var name = Place(row, new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }, 0);
+        var container = new StackPanel();
+        Schedule.Children.Add(container);
+        var row = Row(container, 71, 0, 100, 85, 55);
+        var name = Place(row, new DockPanel { VerticalAlignment = VerticalAlignment.Center }, 0);
         var icon = new Border
         {
-            Width = 38, Height = 38, CornerRadius = new CornerRadius(11), Background = Paint(cue.Tint),
-            Child = new Path
-            {
-                Data = Geometry.Parse(cue.Icon), Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center, Stroke = Paint(cue.Color), StrokeThickness = 1.8,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
-            }
+            Width = 54, Height = 44, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 13, 0),
+            Background = _groups[cue.Group].Color,
+            Child = new Image { Source = Thumbnail(cue), Stretch = Stretch.Uniform }
         };
         name.Children.Add(icon);
-        var title = new TextBlock
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = cue.Title, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        labels.Children.Add(title);
+        labels.Children.Add(new TextBlock
         {
-            Text = cue.Title, FontSize = 15, Margin = new Thickness(13, 0, 0, 0),
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, ToolTip = cue.Caption
-        };
-        name.Children.Add(title);
-        Place(row, NumberBox(cue.Title + " interval", "min", 1, 240, () => rule.Minutes, value => rule.Minutes = value), 1);
+            Text = cue.Caption, Foreground = Muted, Margin = new Thickness(0, 2, 6, 0), FontSize = 13,
+            TextWrapping = TextWrapping.Wrap
+        });
+        name.Children.Add(labels);
+        var interval = Place(row, NumberBox(cue.Title + " interval", "min", 1, 240, () => rule.Minutes, value => rule.Minutes = value), 1);
         var preview = Place(row, new Button
         {
             Width = 36, Height = 36, ToolTip = $"Preview · {cue.Caption}", Style = (Style)Resources["Action"],
@@ -123,11 +166,13 @@ internal partial class SettingsWindow : Window
             icon.Opacity = rule.Enabled ? 1 : .68;
         }
         ShowEnabled();
-        Place(row, Toggle(cue.Title, rule.Enabled, value =>
+        var toggle = Place(row, Toggle(cue.Title, rule.Enabled, value =>
         {
             rule.Enabled = value;
             ShowEnabled();
+            UpdateCounts();
         }), 3);
+        _rows.Add(cue, new ReminderRow(container, row, interval, toggle, ShowEnabled));
     }
 
     private Border NumberBox(string name, string unit, int min, int max, Func<int> read, Action<int> write)
@@ -272,20 +317,98 @@ internal partial class SettingsWindow : Window
         : _settings.ExitLocked ? "Locked. Switch off and restart Wellbeing to unlock."
         : "Still locked. End Wellbeing in Task Manager and reopen it to unlock.";
 
-    private void Navigate(object sender, RoutedEventArgs e) => SelectPage(sender == RemindersButton);
+    private void Navigate(object sender, RoutedEventArgs e) => SelectPage((Button)sender);
 
-    private void SelectPage(bool schedule)
+    private void SelectPage(Button active)
     {
-        foreach (var button in new[] { RemindersButton, PreferencesButton })
+        _group = active.Tag as string;
+        foreach (var button in _groups.Values.Select(pair => pair.Nav).Append(RemindersButton).Append(PreferencesButton))
         {
-            bool selected = (button == RemindersButton) == schedule;
-            button.Background = selected ? Paint("#336F64") : Brushes.Transparent;
-            button.Foreground = selected ? Brushes.White : Paint("#C1DED7");
+            button.Background = button == active ? Paint("#336F64") : Brushes.Transparent;
+            button.Foreground = button == active ? Brushes.White : Paint("#C1DED7");
         }
-        Heading.Text = schedule ? "Reminders" : "Preferences";
-        Description.Text = schedule ? "Choose a reminder and set how often it appears." : "Adjust how Wellbeing fits into your day.";
-        Schedule.Visibility = schedule ? Visibility.Visible : Visibility.Collapsed;
+        var schedule = active != PreferencesButton;
+        Heading.Text = schedule ? _group ?? "All reminders" : "Preferences";
+        Schedule.Visibility = Timing.Visibility = Selection.Visibility = schedule ? Visibility.Visible : Visibility.Collapsed;
         Options.Visibility = schedule ? Visibility.Collapsed : Visibility.Visible;
+        if (schedule)
+        {
+            foreach (var (cue, row) in _rows)
+                row.Container.Visibility = _group is null || cue.Group == _group ? Visibility.Visible : Visibility.Collapsed;
+            UpdateCounts();
+        }
+        else Description.Text = "Adjust how Wellbeing fits into your day.";
+        ListScroll.ScrollToHome();
+    }
+
+    private void UpdateCounts()
+    {
+        foreach (var (group, controls) in _groups)
+        {
+            var cues = Cue.All.Where(c => c.Group == group).ToArray();
+            controls.Count.Text = $"{cues.Count(c => _settings.Reminders[c.Kind].Enabled)} / {cues.Length}";
+        }
+        var selected = _settings.Reminders.Values.Count(r => r.Enabled);
+        Description.Text = $"{selected} of {Cue.All.Count} reminders enabled";
+    }
+
+    private void ShowSelection(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = Selection, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Item(string text, bool? value)
+        {
+            var item = new MenuItem { Header = text };
+            item.Click += (_, _) => ApplySelection(value);
+            menu.Items.Add(item);
+        }
+        var scope = _group is null ? "all reminders" : "this category";
+        Item($"Enable {scope}", true);
+        Item($"Disable {scope}", false);
+        Item("Restore starter selection" + (_group is null ? "" : " in this category"), null);
+        menu.IsOpen = true;
+    }
+
+    internal void ApplySelection(bool? enabled)
+    {
+        foreach (var (cue, row) in _rows)
+        {
+            if (_group is not null && _group != cue.Group) continue;
+            var rule = _settings.Reminders[cue.Kind];
+            rule.Enabled = enabled ?? cue.InStarterSet;
+            row.Switch.IsChecked = rule.Enabled;
+            row.Refresh();
+        }
+        UpdateCounts();
+        Save();
+    }
+
+    private void TimingChanged(object sender, RoutedEventArgs e)
+    {
+        bool rotate = sender == RotateButton;
+        if (_settings.RotateReminders == rotate) return;
+        _settings.RotateReminders = rotate;
+        UpdateTiming();
+        Save();
+    }
+
+    private void UpdateTiming()
+    {
+        bool rotate = _settings.RotateReminders;
+        foreach (var button in new[] { RotateButton, TimersButton })
+        {
+            var isActive = (button == RotateButton) == rotate;
+            button.Foreground = isActive ? Accent : Muted;
+            button.Background = isActive ? Brushes.White : Brushes.Transparent;
+            button.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;
+            AutomationProperties.SetItemStatus(button, isActive ? "Selected" : "");
+        }
+        Every.Visibility = rotate ? Visibility.Collapsed : Visibility.Visible;
+        RotationControls.Visibility = rotate ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var row in _rows.Values)
+        {
+            row.Layout.ColumnDefinitions[1].Width = new GridLength(rotate ? 0 : 100);
+            row.Interval.Visibility = Every.Visibility;
+        }
     }
 
     private void Save() => MarkSaved(_app.Save());
@@ -311,7 +434,8 @@ internal partial class SettingsWindow : Window
     internal void SetPreview(bool active)
     {
         Shade.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        Schedule.IsEnabled = Options.IsEnabled = !active;
+        Schedule.IsEnabled = Options.IsEnabled = Timing.IsEnabled = Categories.IsEnabled = !active;
+        Selection.IsEnabled = PreferencesButton.IsEnabled = RemindersButton.IsEnabled = !active;
     }
 
     private void PauseClicked(object sender, RoutedEventArgs e)
