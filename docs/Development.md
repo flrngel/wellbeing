@@ -20,7 +20,8 @@ Pass `-- --background` to start quietly in the tray. Launching a second foregrou
 | src/Wellbeing/Desktop.cs | Windows idle time, monitor and full-screen checks, window styles and startup registration |
 | src/Wellbeing/SettingsWindow.* | Reminder controls, input validation and preference changes |
 | src/Wellbeing/Art | Transparent 240 × 180 WPF vector drawings with normalized progress from 0 to 1 |
-| src/Wellbeing/Overlay.cs | Per-monitor presentation, fade timing, optional caption and still mode |
+| src/Wellbeing/Overlay.cs | Per-monitor presentation and click-through overlay lifetime |
+| src/Wellbeing/CuePlayer.cs | Shared animation, caption, fade timing and still mode for previews and desktop reminders |
 | scripts/Build-Icon.ps1 | Rebuilds the checked-in multi-resolution icon from vector geometry |
 | installer/Wellbeing.iss | Current-user installation, upgrade manifest, Start menu entry and startup cleanup |
 
@@ -28,7 +29,7 @@ When adding a reminder, add a stable enum member, an entry in **Cue.cs** with a 
 
 ### Scheduling and migration
 
-The shared rotation queue interleaves enabled cues across the six groups. A delivered cue moves to the end of the queue. Selection changes drop disabled cues and append newly enabled ones. Pausing preserves order but resets the deadline on resume. Individual mode schedules the oldest pending deadline first and uses enum order to break ties. A preview can defer delivery without consuming a timer.
+The shared rotation queue interleaves enabled cues across the six groups. Each delivery removes one cue from the current round. Selection changes mix newly enabled cues with the remaining unplayed ones, excluding any disabled cues. An empty queue starts the next round. Pausing preserves order but resets the deadline on resume. Individual mode schedules the oldest pending deadline first and uses enum order to break ties. A preview can defer delivery without consuming a timer.
 
 A saved file without a rotateReminders property is treated as a 1.0 schedule. Load the six original defaults, overlay the stored choices and keep additions off. A missing file starts a fresh rotation. There is no background migration service.
 
@@ -39,7 +40,7 @@ dotnet run -c Release --project tests/Wellbeing.Tests --disable-build-servers
 dotnet run -c Release --project tests/Wellbeing.DesktopTests --disable-build-servers -- --background
 ```
 
-Both test runners return a nonzero exit code on failure. The first uses a controlled clock and temporary files. The second requires an interactive Windows desktop and briefly shows settings, an animated reminder and a still reminder. It uses a separate mutex and temporary preferences. Keep the foreground app steady during the focus check. Add `--screenshots` after `--background` to regenerate the settings images at the current screen dimensions.
+Both test runners return a nonzero exit code on failure. The first uses a controlled clock and temporary files. The second requires an interactive Windows desktop and briefly shows settings, an animated reminder and a still reminder. It uses a separate mutex and temporary preferences. Keep the foreground app steady during the focus check. Add `--timed` after `--background` to run the one-minute delivery check with the actual tray timer. Use `--screenshots` to regenerate the settings images and save compact window renders in **artifacts/layout**.
 
 ### Manual checks before publishing
 
@@ -51,13 +52,13 @@ Both test runners return a nonzero exit code on failure. The first uses a contro
 
 ## Build packages
 
-Bump **VersionPrefix** in **Directory.Build.props** for each new release. Add matching release notes under **docs/releases**. Run the script from a clean checkout.
+Bump **VersionPrefix** in **Directory.Build.props** for each new release. Add matching release notes under **docs/releases** and update both download links in **README.md**. Run the script from a clean checkout.
 
 ```powershell
 pwsh -NoProfile -File scripts/Release.ps1
 ```
 
-This runs both test suites, publishes a compressed self-contained win-x64 app, adds the user guide and .NET notices, builds a ZIP and a per-user setup program, and computes SHA-256 checksums. Output goes to **artifacts/release/&lt;version&gt;**. Rebuilding a version replaces its local files. Keep the original published files for verification.
+This runs both test suites, publishes a self-contained win-x64 app, adds the user guide and .NET notices, builds a ZIP and a per-user setup program, and computes SHA-256 checksums. The ZIP and setup program compress the download. The executable keeps its bundled assemblies uncompressed to reduce private memory use in the tray. Output goes to **artifacts/release/&lt;version&gt;**. Rebuilding a version replaces its local files. Keep the original published files for verification.
 
 The installer builder downloads the [Inno Setup 6.7.4 release](https://github.com/jrsoftware/issrc/releases/tag/is-6_7_4), checks its pinned SHA-256 and uses a temporary portable compiler. For offline packaging, cache **innosetup-6.7.4.exe** under **.tools/installer** and restore the .NET publish packs in advance. The script produces unsigned builds. If signing is introduced, sign the app before packaging and the installer before checksumming.
 
@@ -79,4 +80,4 @@ gh release create $tag "$folder/*-setup.exe" "$folder/*-portable.zip" "$folder/S
 gh release view $tag --json url,tagName,assets
 ```
 
-Verify the remote tag commit and compare each uploaded asset digest with the local file. If the remote does not expose digests, download the release to a separate folder and compare hashes. Never replace an already distributed build in place.
+Verify the remote tag commit and compare each uploaded asset digest with the local file. If the remote does not expose digests, download the release to a separate folder and compare hashes. For a public repository, download both assets without signing in. Verify the checksums against the local build, upgrade an existing installation and compare its files to the portable ZIP. Never replace an already distributed build in place.

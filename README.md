@@ -4,13 +4,13 @@ A quiet Windows tray app for people who spend long stretches at a desk. A small 
 
 ![Animated examples of a head, neck and torso reset, uncrossing legs, leveling wrists, relaxing elbows, raising a phone and centering a display](docs/images/corrections.gif)
 
-[Download the latest release](https://github.com/flrngel/wellbeing/releases/latest) · [User guide](docs/Guide.md) · [Build and release](docs/Development.md)
+**[Install for Windows x64](https://github.com/flrngel/wellbeing/releases/download/v1.1.1/Wellbeing-1.1.1-win-x64-setup.exe)** · [Portable ZIP](https://github.com/flrngel/wellbeing/releases/download/v1.1.1/Wellbeing-1.1.1-win-x64-portable.zip) · [Release notes and checksums](https://github.com/flrngel/wellbeing/releases/latest) · [User guide](docs/Guide.md)
 
 ## Get started
 
 1. On Windows x64, run the **setup.exe** download, or unpack the **portable.zip** and open **Wellbeing.exe**. Both include the .NET runtime. The installer is per-user. This release is unsigned, so Windows may display an unknown-publisher warning.
-2. Choose from 36 reminders in six categories. Select a triangle to preview a movement. Use **Select** to enable or disable a whole category.
-3. Close the window. Wellbeing stays in the tray. Click its icon to reopen settings or right-click to preview, pause, resume, or exit.
+2. Choose from 36 reminders in six categories. Select a triangle to preview a movement inside settings. Use **Select** to enable or disable a whole category.
+3. Close the window. Wellbeing stays in the tray. Click its icon to reopen settings or right-click to preview a desktop reminder, pause, resume, or exit.
 
 ![Wellbeing reminder timing and preview controls](docs/images/reminders.png)
 

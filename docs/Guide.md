@@ -6,13 +6,13 @@ Wellbeing lives in the Windows notification area and shows short, silent reminde
 
 1. Run the x64 setup program or extract the entire portable ZIP and open **Wellbeing.exe**. Both editions include the .NET runtime. Choose one edition per Windows account.
 2. Pick a category and turn on the movements you want. The counts on the left show how many reminders you have enabled in each category. Use **Select** to enable, disable or restore the starter choices for the current category. From **All reminders**, the same menu affects the entire list.
-3. Choose **Rotation** for a shared interval or **Individual timers** for a separate interval per cue. Type a number or use the Up and Down keys. Press Enter or leave the field to save. Escape discards the current edit. Both modes accept 1 to 240 minutes.
-4. Select the play triangle to preview a cue, even when its timer is off. During a settings preview, click the dimmed window or press Escape to stop it. Regular reminders let clicks and keyboard input pass through.
+3. Choose **Rotation** for a shared interval or **Individual timers** for a separate interval per cue. Type a number or use the Up and Down keys. Press Enter, click outside the field or switch windows to save. Escape discards the current edit. Both modes accept 1 to 240 minutes.
+4. Select the play triangle to preview a cue, even when its timer is off. The preview stays inside settings. Click the dimmed window or press Escape to stop it. To see the actual desktop overlay, right-click the tray icon and choose **Preview reminder**. Desktop previews and scheduled reminders let clicks and keyboard input pass through.
 5. Close the window with **×** or Alt+F4. Look under the system tray's hidden icons if the green Wellbeing icon is missing. Click it or launch Wellbeing again to reopen settings.
 
 ## Choose a schedule
 
-**Rotation** shows one enabled reminder per interval. A new profile starts with 19 reminders and a 10-minute interval. At that setting, you get one prompt every 10 minutes in active use. Enabled reminders take turns across categories before repeating. Pausing resets the countdown and keeps your place. Restarting the app starts a new cycle.
+**Rotation** shows one enabled reminder per interval. A new profile starts with 19 reminders and a 10-minute interval. At that setting, you get one prompt every 10 minutes in active use. Enabled reminders take turns across categories before repeating. Changing your selection partway through a cycle mixes the new choices into the remaining reminders. Pausing resets the countdown and keeps your place. Restarting the app starts a new cycle.
 
 **Individual timers** uses the minutes shown in each row. For example, you can set Blink to 10 minutes and Uncross your legs to 30 minutes. The two modes share your selections and remember their intervals separately. Switching modes restarts the countdown. With many individual timers enabled, reminders can arrive as often as once a minute.
 
@@ -113,7 +113,7 @@ To quit, right-click the tray icon and select **Exit**. Turning on **Preferences
 
 Wellbeing operates offline. It stores preferences in **%LOCALAPPDATA%\Wellbeing\settings.json**. It checks elapsed idle time and foreground window bounds locally. It does not record keys, read screen content, capture images or send analytics. The optional startup entry uses the current user's Windows Run key.
 
-To reset, end Wellbeing, rename settings.json to settings.old and launch again. Malformed JSON is backed up alongside the original with a .corrupt suffix before the app uses defaults. A save error means the current change lasts only until the app closes.
+To reset, end Wellbeing, rename settings.json to settings.old and launch again. Wellbeing keeps a backup of each distinct malformed settings file alongside the original with a .corrupt suffix, then uses defaults. A save error means the current change lasts only until the app closes.
 
 ## Updating or uninstalling
 
