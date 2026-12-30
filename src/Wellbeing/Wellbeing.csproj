@@ -5,6 +5,8 @@
     <ApplicationIcon>Assets/Wellbeing.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseWPF>true</UseWPF>
+    <!-- WPF owns startup and sets DPI via the manifest. WinForms only hosts the tray. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Wellbeing</AssemblyName>
   </PropertyGroup>
@@ -15,4 +17,3 @@
     <ProjectReference Include="../Wellbeing.Core/Wellbeing.Core.csproj" />
   </ItemGroup>
 </Project>
-

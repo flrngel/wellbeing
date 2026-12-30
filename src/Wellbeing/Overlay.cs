@@ -30,7 +30,7 @@ internal sealed class Overlay : Window
         Width = 500;
         Height = 320;
         _duration = preferences.DurationSeconds;
-        _still = preferences.ReducedMotion || !SystemParameters.ClientAreaAnimation;
+        _still = preferences.ReducedMotion;
 
         _content = new StackPanel
         {
