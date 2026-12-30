@@ -501,6 +501,8 @@ internal partial class SettingsWindow : Window
         _previewButton = null;
     }
 
+    private void TestDesktopClicked(object sender, RoutedEventArgs e) => _app.Preview(Cue.Get(ReminderKind.Blink));
+
     private void PauseClicked(object sender, RoutedEventArgs e)
     {
         if (_app.ManuallyPaused) _app.Resume();

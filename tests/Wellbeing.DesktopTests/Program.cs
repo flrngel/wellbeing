@@ -69,6 +69,14 @@ internal static class Program
         var window = app.Windows.OfType<SettingsWindow>().Single();
         Check(window.IsVisible && window.Schedule.Children.Count == Cue.All.Count, "Settings show all 36 rows");
         if (capture) SaveScreenshot(window, "reminders");
+        Check(window.LastReminder.Text == "No reminders yet", "A new tray session has no scheduled deliveries");
+        window.TestDesktop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(420);
+        var testOverlay = app.Windows.OfType<Overlay>().Single();
+        Check(testOverlay.IsVisible && testOverlay.Title == "Wellbeing · Blink" && !window.IsPreviewing &&
+            ((CuePlayer)testOverlay.Content).Opacity > 0.9, "Test on desktop opens a visible Blink overlay");
+        Check(window.LastReminder.Text == "No reminders yet", "A desktop test does not count as a scheduled reminder");
+        app.Dismiss();
         await CheckEditingAndPreview(app, window, store);
         await CheckCompactLayout(window, capture);
         var groups = window.Categories.Children.OfType<Button>().ToArray();
@@ -185,8 +193,26 @@ internal static class Program
         var reminder = app.Windows.OfType<Overlay>().SingleOrDefault();
         Check(elapsed.Elapsed.TotalSeconds >= 60 && reminder?.Title == "Wellbeing · " + Cue.Get(ReminderKind.Blink).Title,
             $"First scheduled reminder appears after a full interval ({elapsed.Elapsed.TotalSeconds:F1} s)");
+        await Task.Delay(500);
+        var player = (CuePlayer)reminder!.Content;
+        Check(reminder.IsVisible && player.Opacity > 0.9 &&
+            Raster(player, 500, 320).Where((_, i) => i % 4 == 3).Count(a => a > 128) > 1000,
+            "Scheduled overlay renders non-transparent pixels");
+        var origin = reminder.PointToScreen(new Point(0, 0));
+        var corner = reminder.PointToScreen(new Point(reminder.ActualWidth, reminder.ActualHeight));
+        Check(Forms.Screen.AllScreens.Any(screen => {
+            var area = screen.WorkingArea;
+            return Math.Abs(origin.X + corner.X - area.Left - area.Right) < 4 &&
+                Math.Abs(origin.Y + corner.Y - area.Top - area.Bottom) < 4;
+        }), "Scheduled overlay is centered in a real screen work area");
         await Task.Delay(3600);
         Check(app.Windows.Count == 0 && app.Tray!.Visible, "Scheduled reminder closes and keeps the tray running");
+        app.Tray!.ContextMenuStrip!.Items[0].PerformClick();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var reopened = app.Windows.OfType<SettingsWindow>().Single();
+        Check(reopened.LastReminder.Text.Contains("Blink") && reopened.LastReminder.Text.Contains(':'),
+            "Reopened settings show the last scheduled cue and its time");
+        reopened.Close();
     }
 
     private static async Task CheckEditingAndPreview(App app, SettingsWindow window, PreferenceStore store)
@@ -224,6 +250,7 @@ internal static class Program
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         if (capture) SaveScreenshot(window, "compact", "artifacts/layout");
         Check(window.Navigation.ScrollableHeight == 0, "All categories and preferences fit on a short display");
+        Check(window.TestDesktop.IsVisible && window.Saved.ActualWidth >= 155, "Desktop test and saving status fit a compact window");
         var interval = (Border)window.RotationControls.Children[1];
         var edge = interval.TranslatePoint(new Point(interval.ActualWidth, 0), window);
         Check(edge.X < window.ActualWidth && window.RotationControls.TranslatePoint(new Point(), window).X >

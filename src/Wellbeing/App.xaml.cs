@@ -27,6 +27,7 @@ public partial class App : Application
     private bool _sleeping;
     private bool _previewing;
     private string _status = "";
+    private string _lastReminder = "No reminders yet";
 
     internal Preferences Settings { get; private set; } = null!;
     internal bool ExitLocked { get; private set; }
@@ -119,7 +120,12 @@ public partial class App : Application
         if (_window is null)
         {
             _window = new SettingsWindow(this);
-            _window.Closed += (_, _) => _window = null;
+            _timer.Interval = TimeSpan.FromSeconds(1);
+            _window.Closed += (_, _) =>
+            {
+                _window = null;
+                _timer.Interval = TimeSpan.FromSeconds(2);
+            };
             _window.Show();
         }
         _window.WindowState = WindowState.Normal;
@@ -209,7 +215,15 @@ public partial class App : Application
             : next is null ? "All reminders off"
             : $"Next in {Math.Max(1, Math.Ceiling((next.Value - DateTimeOffset.Now).TotalMinutes))} min";
         if (Tray is not null && Tray.Text != "Wellbeing · " + info) Tray.Text = "Wellbeing · " + info;
-        _window?.SetStatus(info, next.HasValue);
+        if (_window is null) return;
+        if (next is { } due && _status == "")
+        {
+            int seconds = Math.Max(0, (int)Math.Ceiling((due - DateTimeOffset.Now).TotalSeconds));
+            info = seconds == 0 ? "Reminder due" : $"Next in {seconds / 60}:{seconds % 60:00}";
+        }
+        _window.SetStatus(info, next.HasValue);
+        _window.LastReminder.Text = _lastReminder;
+        _window.LastReminder.ToolTip = _lastReminder;
     }
 
     internal void Preview(Cue cue) => ShowCue(cue, true);
@@ -222,6 +236,15 @@ public partial class App : Application
         foreach (var screen in screens)
         {
             var overlay = new Overlay(cue, screen, Settings);
+            if (!preview && _overlays.Count == 0)
+            {
+                overlay.ContentRendered += (_, _) =>
+                {
+                    if (!overlay.IsVisible) return;
+                    _lastReminder = $"Last {DateTimeOffset.Now:HH:mm} · {cue.Title}";
+                    UpdateStatus();
+                };
+            }
             _overlays.Add(overlay);
             overlay.Closed += (_, _) =>
             {
