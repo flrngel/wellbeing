@@ -2,26 +2,38 @@
 
 A quiet Windows tray app for people who spend long stretches at a desk. A small white illustration appears over your work, shows a movement, then fades away. Your keyboard focus stays where it was.
 
-![Animated examples of blinking, sitting taller, lowering both feet, and standing](docs/images/motion.gif)
+![Animated examples of a head, neck and torso reset, uncrossing legs, leveling wrists, relaxing elbows, raising a phone and centering a display](docs/images/corrections.gif)
 
 [Download the latest release](https://github.com/flrngel/wellbeing/releases/latest) · [User guide](docs/Guide.md) · [Build and release](docs/Development.md)
 
 ## Get started
 
 1. On Windows x64, run the **setup.exe** download, or unpack the **portable.zip** and open **Wellbeing.exe**. Both include the .NET runtime. The installer is per-user. This release is unsigned, so Windows may display an unknown-publisher warning.
-2. Choose your reminders and type an interval in minutes. Select a triangle to preview the movement. Each timer can run every 1 to 240 minutes.
+2. Choose from 36 reminders in six categories. Select a triangle to preview a movement. Use **Select** to enable or disable a whole category.
 3. Close the window. Wellbeing stays in the tray. Click its icon to reopen settings or right-click to preview, pause, resume, or exit.
 
 ![Wellbeing reminder timing and preview controls](docs/images/reminders.png)
 
-## Designed for desk work
+## Choose a routine
 
-- **Eyes** — Blink slowly or shift focus away from the screen.
-- **Posture** — Sit tall, put both feet down, or relax your shoulders.
-- **Movement** — Release your hands or stand up and change position.
-- **Water** — Opt in to a reminder to take a sip.
+**Rotation** gives each enabled movement a turn. The starter set includes 19 reminders and shows a single cue every 10 minutes of active use. Choose your own interval from 1 to 240 minutes.
 
-Previews work even when the corresponding timer is off. Regular reminders are silent, ignore mouse input and never require acknowledgment. Timers wait at least a minute between cues. You can pause during full-screen work, after five idle minutes, or for a set time.
+**Individual timers** let you choose an interval for each reminder. Wellbeing remembers these values when you switch to Rotation. Existing 1.0 settings keep their previous schedule and selections on upgrade. To try all the starter choices, open **All reminders → Select → Restore starter selection** and choose **Rotation**.
+
+![Individual timers for the six leg and foot reminders](docs/images/legs.png)
+
+| Category | Count | Examples |
+| --- | ---: | --- |
+| Head & neck | 6 | Bring your head back, stop leaning on a hand, lift your phone |
+| Back & shoulders | 6 | Settle against the backrest, ease a sideways lean, turn to face your work |
+| Arms & hands | 7 | Bring elbows in, keep wrists level, loosen a mouse grip |
+| Legs & feet | 6 | Uncross your legs, free a tucked foot, move your ankles |
+| Desk setup | 6 | Center the screen, bring input devices closer, raise your notes |
+| Eyes & breaks | 5 | Blink, look away, stand, take a short walk, drink water |
+
+Preview any reminder, even when its timer is off. Scheduled reminders let clicks pass through and never require acknowledgment. Choose automatic pauses for idle and full-screen use, or pause for a set time from the tray.
+
+![Blink, sit tall, lower both feet, and stand](docs/images/motion.gif)
 
 ## Preferences
 
@@ -35,7 +47,7 @@ See the [user guide](docs/Guide.md) for default intervals, troubleshooting, data
 
 ## Design references
 
-The movement prompts draw on [OSHA's illustrated workstation positions](https://www.osha.gov/etools/computer-workstations/positions) and the [American Optometric Association's guidance on blinking and distance viewing](https://www.aoa.org/healthy-eyes/eye-and-vision-conditions/computer-vision-syndrome). The timing controls reflect individual preferences. The defaults are product choices, with no claim that a schedule will prevent injury. A [systematic review of microbreaks](https://pubmed.ncbi.nlm.nih.gov/36044424/) found small average improvements in fatigue and vigor. [Windows user feedback about interruption](https://www.reddit.com/r/ShowYourApp/comments/1xxnzk2/i_made_a_small_break_reminder_for_windows_because/) also informed the short, dismiss-free presentation.
+The movement prompts draw on [OSHA's illustrated workstation positions](https://www.osha.gov/etools/computer-workstations/positions), [HSE's desk setup checklist](https://www.hse.gov.uk/msd/dse/good-posture.htm) and the [American Optometric Association's guidance on blinking and distance viewing](https://www.aoa.org/healthy-eyes/eye-and-vision-conditions/computer-vision-syndrome). The timing controls reflect individual preferences. The defaults are product choices, with no claim that a schedule will prevent injury. A [systematic review of microbreaks](https://pubmed.ncbi.nlm.nih.gov/36044424/) found small average improvements in fatigue and vigor. [Windows user feedback about interruption](https://www.reddit.com/r/ShowYourApp/comments/1xxnzk2/i_made_a_small_break_reminder_for_windows_because/) also informed the brief reminders that disappear automatically.
 
 ## Development
 
