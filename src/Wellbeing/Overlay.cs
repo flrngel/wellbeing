@@ -43,12 +43,17 @@ internal sealed class Overlay : Window
         _content.Children.Add(_figure);
         if (preferences.ShowCaptions)
         {
-            _content.Children.Add(new TextBlock
+            _content.Children.Add(new Border
             {
-                Text = cue.Caption,
-                TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 430,
-                FontSize = 21, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
-                FontFamily = new FontFamily("Segoe UI"), Effect = Shadow(4, 1)
+                HorizontalAlignment = HorizontalAlignment.Center, CornerRadius = new CornerRadius(20),
+                Background = new SolidColorBrush(Color.FromArgb(204, 18, 38, 36)),
+                Padding = new Thickness(17, 7, 17, 9),
+                Child = new TextBlock
+                {
+                    Text = cue.Caption, TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap, MaxWidth = 412, FontSize = 18,
+                    FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI")
+                }
             });
         }
         Content = _content;

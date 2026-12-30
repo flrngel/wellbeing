@@ -181,8 +181,9 @@ public partial class App : Application
             : Settings.PauseInFullscreen && Desktop.FullScreen ? "Full-screen app"
             : "";
         if (_locked || _sleeping || (_status != "" && !_previewing)) Dismiss();
-        var due = _scheduler.Tick(now, _status != "");
-        if (due is { } kind && _overlays.Count == 0) ShowCue(Cue.Get(kind), false);
+        // Leave a due reminder pending while its display is occupied by a preview.
+        if ((_overlays.Count == 0 || _status != "") && _scheduler.Tick(now, _status != "") is { } kind)
+            ShowCue(Cue.Get(kind), false);
         UpdateStatus();
     }
 
