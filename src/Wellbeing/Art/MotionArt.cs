@@ -34,6 +34,35 @@ public static partial class MotionArt
             case ReminderKind.Hands: DrawHands(dc, time); break;
             case ReminderKind.Stand: DrawStand(dc, time); break;
             case ReminderKind.Water: DrawWater(dc, time); break;
+            case ReminderKind.HeadBack: DrawHeadBack(dc, time); break;
+            case ReminderKind.LevelChin: DrawLevelChin(dc, time); break;
+            case ReminderKind.HeadTilt: DrawHeadTilt(dc, time); break;
+            case ReminderKind.ChinRest: DrawChinRest(dc, time); break;
+            case ReminderKind.PhoneShoulder: DrawPhoneShoulder(dc, time); break;
+            case ReminderKind.PhoneLift: DrawPhoneLift(dc, time); break;
+            case ReminderKind.SideLean: DrawSideLean(dc, time); break;
+            case ReminderKind.TorsoTwist: DrawTorsoTwist(dc, time); break;
+            case ReminderKind.SlideBack: DrawSlideBack(dc, time); break;
+            case ReminderKind.Lumbar: DrawLumbar(dc, time); break;
+            case ReminderKind.ElbowsIn: DrawElbowsIn(dc, time); break;
+            case ReminderKind.Forearms: DrawForearms(dc, time); break;
+            case ReminderKind.WristLevel: DrawWristLevel(dc, time); break;
+            case ReminderKind.WristSide: DrawWristSide(dc, time); break;
+            case ReminderKind.DeskEdge: DrawDeskEdge(dc, time); break;
+            case ReminderKind.MouseGrip: DrawMouseGrip(dc, time); break;
+            case ReminderKind.UncrossLegs: DrawUncrossLegs(dc, time); break;
+            case ReminderKind.UntuckFoot: DrawUntuckFoot(dc, time); break;
+            case ReminderKind.KneeSpace: DrawKneeSpace(dc, time); break;
+            case ReminderKind.SeatHeight: DrawSeatHeight(dc, time); break;
+            case ReminderKind.AnklePumps: DrawAnklePumps(dc, time); break;
+            case ReminderKind.MouseReach: DrawMouseReach(dc, time); break;
+            case ReminderKind.KeyboardReach: DrawKeyboardReach(dc, time); break;
+            case ReminderKind.ScreenCenter: DrawScreenCenter(dc, time); break;
+            case ReminderKind.ScreenHeight: DrawScreenHeight(dc, time); break;
+            case ReminderKind.ScreenDistance: DrawScreenDistance(dc, time); break;
+            case ReminderKind.Documents: DrawDocuments(dc, time); break;
+            case ReminderKind.Walk: DrawWalk(dc, time); break;
+            default: throw new ArgumentOutOfRangeException(nameof(kind));
         }
     }
 
